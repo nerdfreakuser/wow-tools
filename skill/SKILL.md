@@ -1,0 +1,52 @@
+---
+name: wow-tools
+description: Plans the quickest route between any two places in World of Warcraft (Retail, WoW Forever, Classic Era, Hardcore, Season of Discovery, Burning Crusade, Wrath and Mists Classic) with real flight paths, boats, zeppelins, portals and travel times, and gives Herbalism levelling advice for WoW Forever. Use this whenever someone asks how to get somewhere in WoW, the fastest way to a zone, city, dungeon or raid, which boat, zeppelin, portal or flight path to take, how long a trip takes, or where to pick herbs, level Herbalism or find a Herbalism trainer in Forever, even if they only use nicknames like "org to bb" or never say "route". Don't answer WoW travel questions from memory, because the travel network differs between versions.
+license: GPL-3.0. See LICENSE.
+compatibility: Needs Node.js to run the bundled scripts. No internet access or packages needed.
+---
+
+# WoW tools
+
+Two scripts with their own data. Run them from anywhere; the paths below are relative to this folder. They work offline.
+
+Answer from the script output, not from memory. Boats, portals and flight points moved between expansions, so a remembered route is often right for the wrong version.
+
+## Travel: `scripts/route.cjs`
+
+```bash
+node scripts/route.cjs "org" "booty bay" --version forever --faction horde --level 35
+```
+
+**Version** is required: `forever`, `retail`, `era` (also Hardcore and Season of Discovery), `tbc`, `wrath` or `mop`. Take it from the conversation. "Classic" alone is ambiguous, and Forever is a separate game from Classic Era. If nothing points to a version, ask, since the answer changes with it.
+
+**Everything else is optional.** Pass what the player mentioned (`--faction`, `--level`, `--mount`, `--class`, `--hearth`, `--dalaran`, `--prefer`), and don't quiz them for the rest. Without a faction the script works out both. Without a level it assumes the cap, so say that you did. `--help` lists every value.
+
+- Check the "read as" lines. Names repeat across the world and typos are guessed at. If the script picked the wrong place, use `--find "name"` to list matches, then use a fuller name.
+- Bracketed ids such as `[f12]` mark steps a player might not have. If they say "I don't have that flight path", run it again with `--without f12`, adding to any ids already ruled out.
+- Only pass `--hearth` when the hearthstone is off cooldown.
+
+## Herbalism in WoW Forever: `scripts/herbs.cjs`
+
+```bash
+node scripts/herbs.cjs --skill 120 --level 24 --faction horde
+node scripts/herbs.cjs --zone "Westfall" --skill 80
+node scripts/herbs.cjs --herb "Mageroyal"
+node scripts/herbs.cjs --trainers --faction alliance
+node scripts/herbs.cjs --facts
+```
+
+Skill is the profession skill (1-300), level is the character level (1-60). They are easy to mix up, so ask if it isn't clear which one a number is. Skill colours: orange always gives a point, yellow usually, green sometimes, grey never.
+
+This data is for Forever only. For another version, say so instead of passing it off: some herbs, zones and skill thresholds differ.
+
+The two scripts work well together: after suggesting a zone, offer the route there.
+
+## Answering
+
+Players usually read this mid-game, so lead with the total time and the numbered steps, short enough to follow at a glance. Keep place names and map coordinates exactly as printed. Leave the bracketed ids out. Mention another route only if it's a useful choice. Pass on every WARNING line, because those are the ones that get characters killed. Finish with the map link if there is one.
+
+Times are estimates, so say "about". Retail and Mists riding times are the roughest, because they use straight-line distance. Some Retail portals need a quest first. If the script finds no way, say that instead of inventing one.
+
+## If Node.js isn't available
+
+Point the player to https://nerdfreakuser.github.io/wow-tools/, which does the same in a browser. Don't make up a route.

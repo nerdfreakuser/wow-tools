@@ -1,5 +1,5 @@
 {
-const { VERSIONS, MOUNTS, mountsFor, defaultMount, World } = Planner;
+const { VERSIONS, MOUNTS, mountsFor, defaultMount, mins, World } = Planner;
 const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const KEY = 'wow-route-planner', worlds = {};
 const st = { v: 'forever', side: 'a', level: 60, mount: 'g60', cls: '', pref: 'fast', dala: false, from: 'Stormwind City', to: 'Everlook', hearth: '', avoid: [] };
@@ -8,12 +8,11 @@ let W = null, routes = [], sel = 0, job = 0;
 const KIND = { c: 'City', z: 'Zone', t: 'Place', d: 'Dungeon or raid', x: 'Map coordinates' };
 const S = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const WING = S('<path d="M2 7c5 0 8 2 10 6 2-4 5-6 10-6-1 5-4 8-7 8l-3 4-3-4c-3 0-6-3-7-8z"/>'), PORT = S('<ellipse cx="12" cy="12" rx="6.5" ry="9"/><path d="M12 7c3 1 3 6 0 7s-3-2-1-3"/>'), LIFT = S('<path d="M5 3v18M19 3v18M5 14h14M9 9l3-3 3 3"/>');
-const T = { // colour, icon, verb
-  walk: ['#7a5a2b', S('<path d="M8 3v11c0 2-3 2-3 5h13c1-4-5-3-6-6V3z"/>'), 'Ride'], fly: ['#3a7fa8', WING, 'Fly'], taxi: ['#b8860b', WING, 'Flight path'],
-  boat: ['#1d5f8f', S('<path d="M3 15h18l-3 5H6zM12 15V3l7 8h-7M10 6l-5 6h5"/>'), 'Boat'], zeppelin: ['#8d3a1b', S('<ellipse cx="12" cy="9" rx="9" ry="5"/><path d="M8 14l1 5h6l1-5"/>'), 'Zeppelin'], airship: ['#8d3a1b', S('<ellipse cx="12" cy="9" rx="9" ry="5"/><path d="M8 14l1 5h6l1-5"/>'), 'Airship'],
-  portal: ['#6a3fa0', PORT, 'Portal'], tele: ['#2c7a5b', PORT, 'Teleport'], passage: ['#55606b', PORT, 'Passage'], tram: ['#55606b', S('<rect x="5" y="4" width="14" height="13" rx="2"/><path d="M5 11h14M8 21l2-4m6 4-2-4"/>'), 'Tram'], lift: ['#55606b', LIFT, 'Lift']
+const T = { // colour, icon
+  walk: ['#7a5a2b', S('<path d="M8 3v11c0 2-3 2-3 5h13c1-4-5-3-6-6V3z"/>')], fly: ['#3a7fa8', WING], taxi: ['#b8860b', WING],
+  boat: ['#1d5f8f', S('<path d="M3 15h18l-3 5H6zM12 15V3l7 8h-7M10 6l-5 6h5"/>')], zeppelin: ['#8d3a1b', S('<ellipse cx="12" cy="9" rx="9" ry="5"/><path d="M8 14l1 5h6l1-5"/>')], airship: ['#8d3a1b', S('<ellipse cx="12" cy="9" rx="9" ry="5"/><path d="M8 14l1 5h6l1-5"/>')],
+  portal: ['#6a3fa0', PORT], tele: ['#2c7a5b', PORT], passage: ['#55606b', PORT], tram: ['#55606b', S('<rect x="5" y="4" width="14" height="13" rx="2"/><path d="M5 11h14M8 21l2-4m6 4-2-4"/>')], lift: ['#55606b', LIFT]
 };
-const mins = s => s < 55 ? Math.max(5, Math.round(s / 5) * 5) + ' sec' : Math.round(s / 60) + ' min';
 
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
 function load() {
@@ -43,7 +42,6 @@ function resolve(k) {
   const p = W.search(q)[0] || null; pick[k] = p && { name: p.name, p, w: W }; if (p) { st[k] = p.name; if (document.activeElement !== $(k)) $(k).value = p.name; }
   return p;
 }
-const enemy = p => p && p.k === 'c' && (st.side === 'a' ? /Orgrimmar|Undercity|Thunder Bluff|Silvermoon|Two Moons|Dazar|Warspear/ : /Stormwind|Ironforge|Darnassus|Exodar|Seven Stars|Boralus|Stormshield|Bel'ameth/).test(p.name) && !(st.v === 'retail' && p.m === 0 && /Silvermoon/.test(p.name));
 async function run() {
   const my = ++job; controls(); save();
   try { W = await world(st.v); } catch { if (my === job) { $('log').innerHTML = '<h2 class="sum">The maps didn’t load</h2><p>Check your connection, then press “Find route”.</p>'; } return; }
@@ -59,30 +57,15 @@ function chips() {
   const l = st.avoid.filter(x => x.v === st.v); $('avoid').hidden = !l.length;
   $('avoid').innerHTML = l.length ? 'Not using: ' + l.map(x => `<button type="button" data-un="${esc(x.id)}" aria-label="Use ${esc(x.name)} again">${esc(x.name)} ✕</button>`).join('') : '';
 }
-const verb = s => s.k === 'walk' ? (MOUNTS[st.mount][1] > 7 ? 'Ride' : 'Run') : T[s.k][2];
-const clean = s => s.replace(/^(\w)/, c => c.toUpperCase()).replace(/ dock$| zeppelin tower$/, '');
-function text(s, next, last) {
-  const to = W.label(s.to), at = W.coords(s.to.m, s.to.x, s.to.y, s.to.z), zn = W.zoneName(s.to.m, s.to.x, s.to.y, s.to.z), spot = at ? `${zn} ${at}` : zn, V = verb(s);
-  if (s.k === 'taxi') return [`Take the flight path to ${to}`, `Flight master in ${W.label(s.from)}` + (s.via.length ? `. Passes ${s.via.map(v => W.label(v)).join(', ')}` : ''), 'f' + s.to.i, 'Flight: ' + to];
-  if (s.k === 'walk' || s.k === 'fly') {
-    const nx = next && { taxi: 'the flight master', boat: 'the dock', zeppelin: 'the zeppelin tower', airship: 'the airship', portal: 'the portal', passage: 'the passage', tram: 'the Deeprun Tram', lift: 'the lift' }[next.k];
-    const via = [...new Set(s.via.map(v => W.label(v)))].filter(n => n !== to && n !== W.label(s.from)).slice(0, 4);
-    return [last && s.to.kind === 'g' ? `${V} to ${s.to.name}` : nx ? `${V} to ${nx} ${s.to.kind === 'x' ? '' : 'in ' + W.nameOf(s.to.i, s.to.kind === 'l')}`.trim() : `${V} to ${to}`, `${spot} on the map` + (via.length ? `, by way of ${via.join(', ')}` : ''), null];
-  }
-  if (s.k === 'tele') return [`Use ${s.label === 'Mage teleport' ? 'Teleport: ' + s.to.name : s.label}`, `Takes you to ${s.to.name}`, null];
-  const dest = s.bn && !/dock|within|travel to|^enter|^exit|^leave|captain|tunnel to|traverse|teleport to|sanctum|earthshrine/i.test(s.bn) ? clean(s.bn) : W.nameOf(s.to.i, true);
-  const hint = s.hint && !/\[/.test(s.hint) ? s.hint.replace(/^Traverse/, 'Go through') : s.wait ? `Runs from ${clean(W.pts[s.from.i][0])}` : '';
-  return [s.k === 'portal' || s.k === 'passage' ? `${T[s.k][2]} to ${dest}` : `Take the ${T[s.k][2].toLowerCase()} to ${dest}`, hint, s.k === 'lift' ? null : 'l' + s.li, `${T[s.k][2]}: ${dest}`];
-}
 function show() {
   const { a, b } = routes, r = routes[sel];
   $('tabs').innerHTML = routes.length > 1 ? routes.map((q, i) => `<button type="button" data-tab="${i}" aria-pressed="${i === sel}"><b>${mins(q.time)}</b>${i ? q.label : { fast: 'Fastest', simple: 'Fewest changes', safe: 'Safest roads' }[st.pref]}</button>`).join('') : '';
   if (a.name === b.name && a.m === b.m || r && !r.steps.length) { $('log').innerHTML = `<h2 class="sum">You’re already there</h2><p>${esc(b.name)} is where you’re standing.</p>`; drawMaps(null, a, b); return; }
   if (!r) { $('log').innerHTML = `<h2 class="sum">No way through</h2><p>${st.avoid.some(x => x.v === st.v) ? 'Nothing reaches ' + esc(b.name) + ' without the steps you ruled out. Remove one above to try again.' : `${esc(b.name)} can’t be reached from ${esc(a.name)} with the travel this planner knows about. It may need a quest or a mage.`}</p>`; drawMaps(null, a, b); return; }
-  const ts = r.steps.map((s, i) => text(s, r.steps[i + 1], i === r.steps.length - 1));
+  const ts = r.steps.map((s, i) => W.describe(s, r.steps[i + 1], i === r.steps.length - 1, st.mount));
   const wait = r.steps.reduce((t, s) => t + (s.wait || 0), 0);
   $('log').innerHTML = `<h2 class="sum">${esc(a.name)} to ${esc(b.name)}</h2><p class="sub">About ${mins(r.time)}${wait > 45 ? `, including ${mins(wait)} of average waiting` : ''}</p>` +
-    (r.brave || enemy(b) ? `<p class="warn">Enemy territory. Guards will attack you${r.brave ? ', and there is no friendly way in' : ''}.</p>` : '') +
+    (r.brave || W.hostile(b, st.side) ? `<p class="warn">Enemy territory. Guards will attack you${r.brave ? ', and there is no friendly way in' : ''}.</p>` : '') +
     `<div class="bar" aria-hidden="true">${r.steps.map(s => `<i style="flex:${Math.max(1, s.t)};background:${T[s.k][0]}"></i>`).join('')}</div><ol>` +
     r.steps.map((s, i) => `<li class="step"><span class="ico" style="background:${T[s.k][0]}">${T[s.k][1]}</span><div><h3>${esc(ts[i][0])}</h3>${ts[i][1] ? `<p>${esc(ts[i][1])}</p>` : ''}${s.d >= 2 ? `<p class="warn">${s.d === 3 ? 'Very dangerous' : 'Risky'} road at level ${st.level}</p>` : ''}${s.wait ? `<p>About ${mins(s.wait)} wait, ${mins(s.t - s.wait)} ride</p>` : ''}${ts[i][2] ? `<button type="button" data-no="${i}">I don’t have this</button>` : ''}</div><time>${mins(s.t)}</time></li>`).join('') +
     `</ol><p class="arrive">${r.steps[r.steps.length - 1].to.kind === 'g' ? 'Arrive at ' + esc(b.name) : 'You’re in ' + esc(b.name)}</p><div class="tools"><button type="button" id="share">Copy link to this route</button><button type="button" id="steps">Copy the steps</button></div>`;

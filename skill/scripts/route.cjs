@@ -1,0 +1,73 @@
+// Finds the quickest way between two places. Run with --help for the options.
+const fs = require('fs'), path = require('path'), P = require('./engine.cjs');
+const HELP = `node route.cjs "<from>" "<to>" --version V [options]
+node route.cjs --find "<place>" --version V      list places that match a name
+
+  --version   ${Object.keys(P.VERSIONS).join(' | ')}   (era also covers Hardcore and Season of Discovery)
+  --faction   alliance | horde            left out: both are worked out
+  --level     character level             left out: the level cap
+  --mount     ${Object.keys(P.MOUNTS).map(k => k + ' = ' + P.MOUNTS[k][0]).join('\n              ')}
+                                         left out: a usual one for that version and level
+  --class     mage | druid | dk | shaman | monk ...   adds that class's teleports
+  --hearth    "<inn's town>"             only if the hearthstone is ready to use
+  --dalaran                              has the Dalaran Hearthstone (retail)
+  --prefer    fast | simple | safe       simple = fewer changes; safe = safer roads (old world only)
+  --without   ids                        steps the player can't use, from the [brackets], comma separated
+
+Places: names, nicknames ("org", "brd"), typos, or map coordinates ("Durotar 45, 60").`;
+const FLAGS = ['version', 'faction', 'level', 'mount', 'class', 'hearth', 'prefer', 'without', 'find'];
+const args = process.argv.slice(2), o = {}, pos = [];
+const stop = m => { console.error(m); process.exit(1); };
+if (!args.length || args.includes('--help')) { console.log(HELP); process.exit(); }
+for (let i = 0; i < args.length; i++) {
+  if (!args[i].startsWith('--')) { pos.push(args[i]); continue; }
+  const [k, ...eq] = args[i].slice(2).split('=');
+  if (k === 'dalaran') o.dalaran = true;
+  else if (FLAGS.includes(k)) { o[k] = eq.length ? eq.join('=') : args[++i]; if (o[k] == null) stop(`--${k} needs a value.`); }
+  else stop(`No option --${k}. Try --help.`);
+}
+const v = (o.version || '').toLowerCase(), V = Object.hasOwn(P.VERSIONS, v) && P.VERSIONS[v];
+if (!V) stop('Give --version: ' + Object.keys(P.VERSIONS).join(', '));
+const W = new P.World(v, JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', v + '.json'), 'utf8')));
+const KIND = { c: 'city', z: 'zone', t: 'place', d: 'dungeon or raid', x: 'map coordinates' };
+const show = p => `${p.name} (${KIND[p.k]}, ${W.where(p)})`;
+if (o.find) { const r = W.search(o.find); console.log(r.length ? r.map(show).join('\n') : `Nothing in ${V.name} matches "${o.find}".`); process.exit(); }
+if (pos.length !== 2) stop('Give two places, each in quotes. Try --help.');
+
+const level = o.level == null ? V.max : +o.level;
+if (!Number.isInteger(level) || level < 1 || level > V.max) stop(`--level must be a whole number from 1 to ${V.max} in ${V.name}.`);
+const mount = o.mount || P.defaultMount(v, level), can = P.mountsFor(v, level);
+if (!can.includes(mount)) stop(`Mount "${mount}" isn't available at level ${level} in ${V.name}. Choose from: ${can.join(', ')}`);
+const pref = o.prefer || 'fast'; if (!['fast', 'simple', 'safe'].includes(pref)) stop('--prefer is fast, simple or safe.');
+if (pref === 'safe' && !V.classic) stop(`--prefer safe only works for ${Object.values(P.VERSIONS).filter(x => x.classic).map(x => x.name).join(', ')}.`);
+const cls = (o.class || '').toLowerCase().replace(/^death ?knight$/, 'dk');
+if (cls && !['mage', 'druid', 'dk', 'shaman', 'monk', 'warrior', 'paladin', 'hunter', 'rogue', 'priest', 'warlock', 'demonhunter', 'evoker'].includes(cls.replace(/ /g, ''))) stop(`Unknown class "${o.class}".`);
+const f = (o.faction || '').toLowerCase()[0]; if (f && f !== 'a' && f !== 'h') stop('--faction is alliance or horde.');
+const find = q => {
+  const r = W.search(q), p = r[0]; if (!p) stop(`Nothing in ${V.name} matches "${q}". Try the zone, or another version.`);
+  const rest = r.slice(1, 4).filter(x => x.name !== p.name || x.m !== p.m);
+  console.log(`"${q}" read as: ${show(p)}` + (rest.length ? `\n    also matching: ${rest.map(show).join('; ')}` : '')); return p;
+};
+const a = find(pos[0]), b = find(pos[1]), hearth = o.hearth ? find(o.hearth) : null, avoid = (o.without || '').split(',').map(s => s.trim()).filter(Boolean);
+const bad = avoid.filter(x => !/^[fl]\d+$/.test(x)); if (bad.length) stop(`--without takes ids like f12 or l3, not "${bad[0]}".`);
+console.log(`${V.name}, level ${level}, ${P.MOUNTS[mount][0]}${cls ? ', ' + cls : ''}`);
+
+for (const side of f ? [f] : ['a', 'h']) {
+  console.log(`\n=== ${side === 'a' ? 'Alliance' : 'Horde'} ===`);
+  if (a.name === b.name && a.m === b.m) { console.log('Already there.'); continue; }
+  const rs = W.plan(a, b, { side, level, mount, cls, pref, dala: !!o.dalaran, hearth, avoid: new Set(avoid) });
+  if (!rs.length) { console.log('No way found. It may need a quest, a class teleport, or a step that was ruled out.'); continue; }
+  if (!rs[0].steps.length) { console.log('Already there.'); continue; }
+  rs.forEach((r, i) => {
+    const wait = r.steps.reduce((t, s) => t + (s.wait || 0), 0);
+    console.log(`\n${i ? 'Another way (' + r.label.toLowerCase() + ')' : 'Best route'}, about ${P.mins(r.time)}${wait > 45 ? ` (${P.mins(wait)} of it average waiting)` : ''}`);
+    if (!i && (r.brave || W.hostile(b, side))) console.log(`  WARNING: enemy territory, guards will attack${r.brave ? '; there is no friendly way in' : ''}.`);
+    r.steps.forEach((s, n) => {
+      const [what, more, id] = W.describe(s, r.steps[n + 1], n === r.steps.length - 1, mount);
+      console.log(`  ${n + 1}. ${what}, ${P.mins(s.t)}${s.wait ? ` (about ${P.mins(s.wait)} wait)` : ''}${id ? ` [${id}]` : ''}${more ? `\n     ${more}` : ''}${s.d >= 2 ? `\n     WARNING: ${s.d === 3 ? 'very dangerous' : 'risky'} road at level ${level}` : ''}`);
+    });
+  });
+  // The part after # stays in the browser; it is not sent to the site.
+  const q = new URLSearchParams({ v, side, level, mount, from: a.name, to: b.name, pref }); if (cls) q.set('cls', cls);
+  console.log(`\nMap: https://nerdfreakuser.github.io/wow-tools/#${q}` + (hearth || avoid.length || o.dalaran ? '\n  (the link leaves out the hearthstones and ruled-out steps, so it may show a different route)' : ''));
+}

@@ -51,6 +51,9 @@ const ALIAS = {
   epl: 'Eastern Plaguelands', wpl: 'Western Plaguelands', ungoro: "Un'Goro Crater", kara: 'Karazhan', bt: 'Black Temple', ssc: 'Serpentshrine Cavern', za: "Zul'Aman", mgt: "Magisters' Terrace", swp: 'The Sunwell', icc: 'Icecrown Citadel', hfp: 'Hellfire Peninsula',
   dorn: 'Dornogal', bora: 'Boralus', valdra: 'Valdrakken', cot: 'Caverns of Time', lhc: "Light's Hope Chapel", brm: 'Blackrock Depths', hyjal: 'Mount Hyjal', chillwind: 'Chillwind Camp'
 };
+const VERB = { walk: 'Ride', fly: 'Fly', taxi: 'Flight path', boat: 'Boat', zeppelin: 'Zeppelin', airship: 'Airship', portal: 'Portal', tele: 'Teleport', passage: 'Passage', tram: 'Tram', lift: 'Lift' };
+const clean = s => s.replace(/^(\w)/, c => c.toUpperCase()).replace(/ dock$| zeppelin tower$/, '');
+const mins = s => s < 55 ? Math.max(5, Math.round(s / 5) * 5) + ' sec' : Math.round(s / 60) + ' min';
 const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f'’`]/g, '').replace(/[^a-z0-9]+/g, ' ').trim().replace(/^the /, '');
 function lev(a, b) {
   let p = Array.from({ length: b.length + 1 }, (_, i) => i);
@@ -218,6 +221,21 @@ class World {
     const kept = steps.filter(s => !((s.k === 'walk' || s.k === 'fly') && s.y < 25));
     return { steps: kept, time: steps.reduce((t, s) => t + s.t, 0) };
   }
+  hostile(p, side) { return !!(p && p.k === 'c' && (side === 'a' ? /Orgrimmar|Undercity|Thunder Bluff|Silvermoon|Two Moons|Dazar|Warspear/ : /Stormwind|Ironforge|Darnassus|Exodar|Seven Stars|Boralus|Stormshield|Bel'ameth/).test(p.name) && !(this.v === 'retail' && p.m === 0 && /Silvermoon/.test(p.name))); }
+  describe(s, next, last, mount) {
+    // [what to do, detail, id to pass in `avoid`, short name]
+    const to = this.label(s.to), at = this.coords(s.to.m, s.to.x, s.to.y, s.to.z), zn = this.zoneName(s.to.m, s.to.x, s.to.y, s.to.z), spot = at ? `${zn} ${at}` : zn, V = s.k === 'walk' ? (MOUNTS[mount][1] > 7 ? 'Ride' : 'Run') : VERB[s.k];
+    if (s.k === 'taxi') return [`Take the flight path to ${to}`, `Flight master in ${this.label(s.from)}` + (s.via.length ? `. Passes ${s.via.map(v => this.label(v)).join(', ')}` : ''), 'f' + s.to.i, 'Flight: ' + to];
+    if (s.k === 'walk' || s.k === 'fly') {
+      const nx = next && { taxi: 'the flight master', boat: 'the dock', zeppelin: 'the zeppelin tower', airship: 'the airship', portal: 'the portal', passage: 'the passage', tram: 'the Deeprun Tram', lift: 'the lift' }[next.k];
+      const via = [...new Set(s.via.map(v => this.label(v)))].filter(n => n !== to && n !== this.label(s.from)).slice(0, 4);
+      return [last && s.to.kind === 'g' ? `${V} to ${s.to.name}` : nx ? `${V} to ${nx} ${s.to.kind === 'x' ? '' : 'in ' + this.nameOf(s.to.i, s.to.kind === 'l')}`.trim() : `${V} to ${to}`, `${spot} on the map` + (via.length ? `, by way of ${via.join(', ')}` : ''), null];
+    }
+    if (s.k === 'tele') return [`Use ${s.label === 'Mage teleport' ? 'Teleport: ' + s.to.name : s.label}`, `Takes you to ${s.to.name}`, null];
+    const dest = s.bn && !/dock|within|travel to|^enter|^exit|^leave|captain|tunnel to|traverse|teleport to|sanctum|earthshrine/i.test(s.bn) ? clean(s.bn) : this.nameOf(s.to.i, true);
+    const hint = s.hint && !/\[/.test(s.hint) ? s.hint.replace(/^Traverse/, 'Go through') : s.wait ? `Runs from ${clean(this.pts[s.from.i][0])}` : '';
+    return [s.k === 'portal' || s.k === 'passage' ? `${VERB[s.k]} to ${dest}` : `Take the ${VERB[s.k].toLowerCase()} to ${dest}`, hint, s.k === 'lift' ? null : 'l' + s.li, `${VERB[s.k]}: ${dest}`];
+  }
   plan(S, G, o) {
     let best = this.route(S, G, o); if (!best && !o.brave) { o = { ...o, brave: true }; best = this.route(S, G, o); if (best) best.brave = true; } if (!best) return [];
     const sig = r => r.steps.map(s => s.k + (s.k === 'walk' || s.k === 'fly' ? '' : s.to.i)).join('|'), res = [best], seen = new Set([sig(best)]);
@@ -231,6 +249,6 @@ class World {
     const [f, ...rest] = res; return [f, ...rest.sort((a, b) => a.time - b.time).slice(0, 3)];
   }
 }
-root.Planner = { VERSIONS, MOUNTS, mountsFor, defaultMount, World, norm };
+root.Planner = { VERSIONS, MOUNTS, mountsFor, defaultMount, mins, World, norm };
 if (typeof module !== 'undefined') module.exports = root.Planner;
 })(typeof window !== 'undefined' ? window : globalThis);

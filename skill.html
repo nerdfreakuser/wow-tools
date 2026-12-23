@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Claude skill for World of Warcraft travel and herbs</title>
+<meta name="description" content="A free skill that lets Claude plan World of Warcraft routes and give Herbalism advice. Download it and add it to Claude.">
+<meta property="og:title" content="Claude skill for World of Warcraft">
+<meta property="og:description" content="Ask Claude how to get anywhere in Azeroth. Free download.">
+<meta property="og:image" content="https://nerdfreakuser.github.io/wow-tools/img/roost.jpg">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23321a0b' stroke='%23e9b949' stroke-width='2'/%3E%3Cpath d='M16 4l4 12-4 12-4-12z' fill='%23ffd66b'/%3E%3Cpath d='M16 16l4 0-4 12-4-12z' fill='%23a52a18'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,500;0,700;0,800;1,500&family=Metamorphous&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+.skill{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(16px,2vw,26px);margin-block:0 40px;align-items:start}
+.skill .parch{position:relative;z-index:3;margin-top:-14px;padding:clamp(18px,2.4vw,32px)}
+.skill h2{font-size:clamp(25px,3vw,34px)}.skill p{margin:12px 0 0;max-width:62ch}.skill .parch a:not(.gold){color:#7a1c0e;font-weight:700}
+.gold.dl{display:inline-grid;place-items:center;height:auto;min-height:58px;margin-top:20px;padding:8px 28px;text-decoration:none;text-align:center;line-height:1.2}
+.ask{margin:18px 0 0;padding:0;list-style:none}.ask li{padding:11px 0;border-top:2px solid #7d542644;font-style:italic;font-size:19px}
+.how h3{font:700 21px/1.25 Alegreya,Georgia,serif;margin-top:22px}
+.how ol{margin-top:8px;padding-left:24px;list-style:decimal}.how li{padding:4px 0 4px 4px}.how li::marker{font-weight:800;color:var(--red)}
+code{font:600 .88em/1.4 Consolas,monospace;background:#fff8e3;padding:1px 5px;border-radius:3px;overflow-wrap:anywhere}
+@media(max-width:860px){.skill{grid-template-columns:minmax(0,1fr)}.skill .how{margin-top:0}}
+</style>
+</head>
+<body>
+<script src="nav.js"></script>
+<header class="wrap">
+  <div class="frame hero">
+    <img src="img/roost.jpg" width="1920" height="1080" alt="Painted night scene: a saddled griffin resting on a lantern-lit wooden landing platform">
+    <i class="iron tl"></i><i class="iron tr"></i><i class="iron bl"></i><i class="iron br"></i>
+    <div class="sign"><h1>Claude Skill</h1></div>
+  </div>
+</header>
+<main class="wrap skill">
+  <section class="parch">
+    <h2>Ask Claude the way</h2>
+    <p>This free skill gives Claude the same maps, flight paths and herb guide as this site. Ask in your own words, and it works out the route instead of guessing from memory.</p>
+    <a class="gold dl" href="downloads/wow-tools-skill.zip" download>Download the skill</a>
+    <p>A small ZIP file. You need a <a href="https://claude.ai">Claude</a> account.</p>
+    <ul class="ask" aria-label="Things to ask">
+      <li>“I’m level 35 Horde on Forever. Quickest way from Org to Booty Bay?”</li>
+      <li>“I don’t have that flight path. What else is there?”</li>
+      <li>“Herbalism 120, level 24, Horde. Where should I pick next?”</li>
+      <li>“How do I get from Stormwind to Icecrown Citadel in Wrath?”</li>
+    </ul>
+    <p>Routes cover Forever, Retail, Classic Era, Burning Crusade, Wrath and Mists Classic. Herb advice is for Forever only.</p>
+  </section>
+  <section class="parch how">
+    <h2>Add it to Claude</h2>
+    <h3>On claude.ai or in the Claude app</h3>
+    <ol>
+      <li>In Claude’s settings, make sure “Code execution and file creation” is on.</li>
+      <li>Open <a href="https://claude.ai/plugins">claude.ai/plugins</a>.</li>
+      <li>Choose “Add”, then “Upload plugin”, and pick the ZIP file. Don’t unzip it first.</li>
+    </ol>
+    <p>If your sidebar says “Customize” instead, go to Customize, then Skills, press “+”, then “Create skill” and “Upload a skill”.</p>
+    <h3>In Claude Code</h3>
+    <ol>
+      <li>Install <a href="https://nodejs.org">Node.js</a> if you don’t have it.</li>
+      <li>Unzip the file into <code>~/.claude/skills</code>. On Windows that’s <code>%USERPROFILE%\.claude\skills</code>.</li>
+      <li>Check that you have <code>skills/wow-tools/SKILL.md</code>.</li>
+    </ol>
+    <h3>What’s inside</h3>
+    <p>Instructions for Claude, two small scripts and the travel data. The scripts only read their own files and never go online. You can <a href="https://github.com/nerdfreakuser/wow-tools/tree/main/skill">read the source</a> first.</p>
+    <p>The skill keeps the data it came with, so download it again when the site is updated.</p>
+  </section>
+</main>
+<footer><div class="wrap notes"><p class="small">Game data from <a href="https://wago.tools">wago.tools</a>. Walking map from <a href="https://foreverdb.net">ForeverDB.net</a>, GPL-3.0. <a href="https://github.com/nerdfreakuser/wow-tools">Source code</a>, GPL-3.0. A fan project, not made or endorsed by Blizzard Entertainment or Anthropic. World of Warcraft is a trademark of Blizzard Entertainment, Inc. Artwork is AI-generated.</p></div></footer>
+</body>
+</html>

@@ -1,0 +1,236 @@
+// Route engine: place search + shortest path over walking, flying, taxis, boats, zeppelins, portals and teleports.
+(function (root) {
+'use strict';
+const VERSIONS = {
+  forever: { name: 'Forever', sub: 'Classic+ · level 60', max: 60, classic: true },
+  retail: { name: 'Retail', sub: 'Midnight · level 90', max: 90 },
+  era: { name: 'Classic Era', sub: 'Also Hardcore, SoD', max: 60, classic: true },
+  tbc: { name: 'Burning Crusade', sub: 'Anniversary · level 70', max: 70, classic: true },
+  wrath: { name: 'Wrath', sub: 'Lich King · level 80', max: 80, classic: true },
+  mop: { name: 'Mists Classic', sub: 'Pandaria · level 90', max: 90 }
+};
+// label, ground yd/s, flying yd/s (0 = cannot fly), minimum level by version
+const MOUNTS = {
+  foot: ['On foot', 7, 0, {}],
+  g60: ['Ground mount, 60%', 11.2, 0, { forever: 40, era: 40, tbc: 30, wrath: 20, mop: 20, retail: 10 }],
+  g100: ['Ground mount, 100%', 14, 0, { forever: 60, era: 60, tbc: 60, wrath: 40, mop: 40, retail: 20 }],
+  f60: ['Flying, slow', 14, 11.2, { tbc: 70 }],
+  f150: ['Flying, 150%', 14, 17.5, { wrath: 60, mop: 60, retail: 30 }],
+  f280: ['Flying, 280%', 14, 26.6, { tbc: 70, wrath: 70, mop: 70 }],
+  f310: ['Flying, 310%', 14, 28.7, { tbc: 70, wrath: 70, mop: 80, retail: 40 }],
+  sky: ['Skyriding', 14, 60, { retail: 10 }]
+};
+const mountsFor = (v, lvl) => Object.keys(MOUNTS).filter(k => k === 'foot' || (MOUNTS[k][3][v] && lvl >= MOUNTS[k][3][v]));
+const defaultMount = (v, lvl) => {
+  const m = mountsFor(v, lvl);
+  const order = v === 'retail' ? ['sky', 'g60'] : v === 'era' || v === 'forever' ? ['g60'] : ['f280', 'f150', 'f60', 'g100', 'g60'];
+  return order.find(k => m.includes(k)) || 'foot';
+};
+const TAXI = 30; // measured yards per second
+const CITY = {
+  sw: ['Stormwind', 0, -9004, 870], if: ['Ironforge', 0, -4613, -915], da: ['Darnassus', 1, 9655, 2510], ex: ['The Exodar', 530, -4031, -11569],
+  th: ['Theramore', 1, -3748, -4440], og: ['Orgrimmar', 1, 1552, -4420], og2: ['Orgrimmar', 1, 1445, -4499], uc: ['Undercity', 0, 1780, 55], tb: ['Thunder Bluff', 1, -967, 284],
+  sm: ['Silvermoon City', 530, 9998, -7106], st: ['Stonard', 0, -10469, -3331], sh: ['Shattrath City', 530, -1824, 5417], dn: ['Dalaran (Northrend)', 571, 5807, 588],
+  va: ['Shrine of Seven Stars', 870, 917, 294], vh: ['Shrine of Two Moons', 870, 1579, 897], ss: ['Stormshield', 1116, 3744, -4055], ws: ['Warspear', 1116, 5267, -4060],
+  db: ['Dalaran (Broken Isles)', 1220, -828, 4371], bo: ['Boralus', 1643, 1137, -538], dz: ["Dazar'alor", 1642, -1129, 774], or: ['Oribos', 2222, -1834, 1542],
+  vk: ['Valdrakken', 2444, 266, -1048], dg: ['Dornogal', 2552, 2915, -2400], tba: ['Tol Barad', 732, -369, 1058], tbh: ['Tol Barad', 732, -603, 1387],
+  uc2: ['Tirisfal Glades', 0, 1947, -98], da2: ['Darkshore', 1, 7415, 46]
+};
+const MAGE = {
+  forever: { a: 'sw if da', h: 'og uc tb' }, era: { a: 'sw if da', h: 'og uc tb' },
+  tbc: { a: 'sw if da ex th sh', h: 'og uc tb sm st sh' }, wrath: { a: 'sw if da ex th sh dn', h: 'og uc tb sm st sh dn' },
+  mop: { a: 'sw if da ex th sh dn tba va', h: 'og2 uc tb sm st sh dn tbh vh' },
+  retail: { a: 'sw if da2 ex th sh dn tba va ss db bo or vk dg', h: 'og2 uc2 tb sm st sh dn tbh vh ws db dz or vk dg' }
+};
+const ALIAS = {
+  sw: 'Stormwind City', stormwind: 'Stormwind City', org: 'Orgrimmar', orgri: 'Orgrimmar', if: 'Ironforge', uc: 'Undercity', tb: 'Thunder Bluff', darn: 'Darnassus', dar: 'Darnassus', exo: 'The Exodar',
+  smc: 'Silvermoon City', sm: 'Scarlet Monastery', shat: 'Shattrath City', shatt: 'Shattrath City', dala: 'Dalaran', bb: 'Booty Bay', xr: 'The Crossroads', xroads: 'The Crossroads', crossroads: 'The Crossroads', stv: 'Stranglethorn Vale',
+  gadget: 'Gadgetzan', gadg: 'Gadgetzan', theramore: 'Theramore Isle', brd: 'Blackrock Depths', brs: 'Blackrock Spire', lbrs: 'Blackrock Spire', ubrs: 'Blackrock Spire', mc: 'Molten Core', bwl: 'Blackwing Lair', ony: "Onyxia's Lair", zg: "Zul'Gurub",
+  aq20: "Ruins of Ahn'Qiraj", aq40: "Ahn'Qiraj Temple", aq: "Ahn'Qiraj Temple", naxx: 'Naxxramas', dm: 'Deadmines', vc: 'Deadmines', wc: 'Wailing Caverns', sfk: 'Shadowfang Keep', bfd: 'Blackfathom Deeps', stocks: 'Stormwind Stockade', gnomer: 'Gnomeregan',
+  rfk: 'Razorfen Kraul', rfd: 'Razorfen Downs', rfc: 'Ragefire Chasm', ulda: 'Uldaman', zf: "Zul'Farrak", mara: 'Maraudon', st: 'Sunken Temple', scholo: 'Scholomance', strat: 'Stratholme', dme: 'Dire Maul',
+  epl: 'Eastern Plaguelands', wpl: 'Western Plaguelands', ungoro: "Un'Goro Crater", kara: 'Karazhan', bt: 'Black Temple', ssc: 'Serpentshrine Cavern', za: "Zul'Aman", mgt: "Magisters' Terrace", swp: 'The Sunwell', icc: 'Icecrown Citadel', hfp: 'Hellfire Peninsula',
+  dorn: 'Dornogal', bora: 'Boralus', valdra: 'Valdrakken', cot: 'Caverns of Time', lhc: "Light's Hope Chapel", brm: 'Blackrock Depths', hyjal: 'Mount Hyjal', chillwind: 'Chillwind Camp'
+};
+const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f'’`]/g, '').replace(/[^a-z0-9]+/g, ' ').trim().replace(/^the /, '');
+function lev(a, b) {
+  let p = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = p[0]; p[0] = i;
+    for (let j = 1; j <= b.length; j++) { const t = p[j]; p[j] = Math.min(p[j] + 1, p[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = t; }
+  }
+  return p[b.length];
+}
+const REG = { 2222: [['oribos', -1834, 1400], ['maw', 4400, 6600], ['rev', -3391, 5462], ['mal', 2579, -2517], ['ard', -6608, 682], ['bas', -4000, -4600]], 1669: [['kro', 700, 1500], ['ere', 4900, 9900], ['ant', -2635, 8698]] };
+
+class World {
+  constructor(v, d) {
+    const { land, ...rest } = d; Object.assign(this, rest); this.grids = land || {}; this.v = v; this.classic = !!VERSIONS[v].classic;
+    this.places = [];
+    for (let i = d.nT; i < d.pts.length; i++) { const p = d.pts[i]; this.places.push({ name: p[0], k: p[1], m: p[2], x: p[3], y: p[4], z: p[6], n: norm(p[0]) }); }
+    this.region_ = d.pts.slice(0, d.nT).map(p => this.region(p[2], p[3], p[4]));
+    this.byRegion = {}; this.region_.forEach((r, i) => (this.byRegion[r] ||= []).push(i));
+    this.byMap = {}; for (let i = 0; i < d.nT; i++) (this.byMap[d.pts[i][2]] ||= []).push(i);
+  }
+  region(m, x, y) {
+    if (m === 530) return x > 11000 && y < -5000 ? '530q' : y < -9000 ? '530a' : x > 5000 && y < -4000 ? '530s' : '530o';
+    if (REG[m]) return m + REG[m].reduce((b, r) => { const e = Math.hypot(r[1] - x, r[2] - y); return e < b[1] ? [r[0], e] : b; }, ['', 1e9])[0];
+    return String(m);
+  }
+  land(m, x, y) {
+    const q = this.grids[m]; if (!q) return '0';
+    const c = Math.floor((x - q[0]) / q[2]), r = Math.floor((y - q[1]) / q[2]);
+    return c < 0 || r < 0 || c >= q[3] || r >= q[4] ? '0' : q[5][c * q[4] + r] || '0';
+  }
+  sameLand(a, b) { if (a[0] !== b[0]) return false; const p = this.land(...a), q = this.land(...b); return p === '0' || q === '0' || p === q; }
+  canFly(m, x, y) {
+    if (this.v === 'era' || this.v === 'forever') return false;
+    const r = this.region(m, x, y);
+    if (m === 530) return r === '530o';
+    if (this.v === 'tbc') return false; if (this.v === 'wrath') return m === 571;
+    return ![1064, 1669, 2706, 2916].includes(m) && r !== '2222maw' && r !== '2222oribos';
+  }
+  zoneName(m, x, y, z) { if (z >= 0 && this.zones[z]) return this.zones[z][0]; return this.maps[m]; }
+  zoneAt(m, x, y) { let b = -1, s = 9; this.zones.forEach((z, i) => { if (z[1] !== m || x < z[2] || x > z[4] || y < z[3] || y > z[5]) return; const e = Math.max(Math.abs(x - (z[2] + z[4]) / 2) / (z[4] - z[2]), Math.abs(y - (z[3] + z[5]) / 2) / (z[5] - z[3])); if (e < s) { s = e; b = i; } }); return b; }
+  coords(m, x, y, z) { const q = this.zones[z]; if (!q || q[1] !== m) return ''; const a = (q[5] - y) / (q[5] - q[3]) * 100, b = (q[4] - x) / (q[4] - q[2]) * 100; return a < 0 || b < 0 || a > 100 || b > 100 ? '' : a.toFixed(0) + ', ' + b.toFixed(0); }
+  continent(p) {
+    const m = p.m;
+    if (this.v === 'retail' && m === 0 && p.x > 4600) return "Quel'Thalas (Midnight)";
+    if (m === 530) { const r = this.region(m, p.x, p.y); if (r !== '530o') return r === '530a' ? 'Azuremyst Isles' : "Quel'Thalas" + (this.v === 'retail' ? ' (old)' : ''); }
+    return this.maps[m];
+  }
+  where(p) { const z = this.zones[p.z], c = this.continent(p); return z && z[0] !== p.name ? z[0] + ', ' + c : c; }
+  search(q, lim = 8) {
+    q = q.trim(); if (!q) return [];
+    const cm = q.match(/^(.+?)[\s,(]+(\d{1,2}(?:\.\d+)?)[\s,/]+(\d{1,2}(?:\.\d+)?)\)?$/);
+    if (cm) {
+      const zs = this.search(cm[1], 12).filter(p => p.k === 'z' || p.k === 'c').slice(0, 3);
+      const r = zs.map(p => { const z = this.zones.findIndex(q => q[0] === p.name && q[1] === p.m && Math.abs((q[2] + q[4]) / 2 - p.x) < 4000); if (z < 0) return null; const Z = this.zones[z]; return { name: `${p.name} ${cm[2]}, ${cm[3]}`, k: 'x', m: p.m, z, y: Z[5] - cm[2] / 100 * (Z[5] - Z[3]), x: Z[4] - cm[3] / 100 * (Z[4] - Z[2]), n: '' }; }).filter(Boolean);
+      if (r.length) return r;
+    }
+    const n = norm(q); if (!n) return [];
+    const al = ALIAS[n.replace(/ /g, '')], an = al && norm(al), KB = { c: 9, z: 5, d: 4, t: 3 }, out = [];
+    for (const p of this.places) {
+      let s = 0; const t = p.n;
+      if (an && (t === an || t.startsWith(an))) s = 120;
+      else if (t === n) s = 110;
+      else if (t.startsWith(n)) s = 80 - (t.length - n.length) * .3;
+      else if (n.length > 1 && (' ' + t).includes(' ' + n)) s = 62 - (t.length - n.length) * .3;
+      else if (n.length > 2 && t.replace(/ /g, '').includes(n.replace(/ /g, ''))) s = 46;
+      else if (n.length > 3) {
+        const full = lev(n, t), pre = lev(n, t.slice(0, n.length)), e = Math.min(full, pre + .5);
+        if (e <= Math.max(1, n.length * .34)) s = 40 - e * 5;
+        else { const w = n.split(' '), z = norm(this.where(p)); if (w.length > 1 && w.every(a => (' ' + t + ' ' + z).includes(' ' + a))) s = 38; }
+      }
+      if (s) out.push([s + KB[p.k] + (this.v === 'retail' && p.m === 0 && p.x > 4600 ? 2 : 0), p]);
+    }
+    if (/^\S+ \S/.test(n)) for (const o of out) if (norm(this.where(o[1])).includes(n.split(' ').pop())) o[0] += 2;
+    return out.sort((a, b) => b[0] - a[0] || a[1].name.length - b[1].name.length).slice(0, lim).map(o => o[1]);
+  }
+  nameOf(i, city) {
+    const p = this.pts[i]; if (!city && p[1] === 'f') return p[0];
+    let b = null, d = 900; for (const q of this.places) if (q.m === p[2] && (q.k === 'c' || (!city && q.k === 't' && p[1] !== 'l'))) { const e = Math.hypot(q.x - p[3], q.y - p[4]); if (e < d) { d = e; b = q; } }
+    return b ? b.name : this.zoneName(p[2], p[3], p[4], p[6]);
+  }
+  label(o, city) { return o.i < this.nT ? this.nameOf(o.i, city) : o.name; }
+  base(side, brave) {
+    const key = 'g' + side + (brave ? 'b' : ''), c = this[key]; if (c) return c;
+    const n = this.nT, g = { taxi: Array.from({ length: n }, () => []), link: Array.from({ length: n }, () => []), walk: Array.from({ length: n }, () => []) }, ok = f => f === 'n' || f === side;
+    for (const [a, b, l] of this.taxi) if (ok(this.pts[a][5]) && ok(this.pts[b][5])) g.taxi[a].push([b, l]);
+    this.links.forEach((l, i) => { if (ok(l[3]) || (brave && (l[2] !== 'portal' || /Rut'theran/.test(this.pts[l[0]][0] + l[6])))) g.link[l[0]].push([l[1], i]); });
+    for (const [a, b, y, da, dh] of this.walk || []) { let d = side === 'a' ? da : dh; if (d < 0) { if (!brave) continue; d = 63; } g.walk[a].push([b, y, d]); g.walk[b].push([a, y, d]); }
+    // docks, portals and orphans on the old continents join their nearest neighbours
+    if (this.classic) for (let i = 0; i < n; i++) if (this.pts[i][2] < 2 && (this.pts[i][1] === 'l' || !g.walk[i].length)) for (const [j, y] of this.near(this.pts[i], 6, 2200)) if (j !== i) { g.walk[i].push([j, y, 0]); g.walk[j].push([i, y, 0]); }
+    return this[key] = g;
+  }
+  near(p, k, max) {
+    const a = [p[2], p[3], p[4]], l = [];
+    for (const j of this.byMap[p[2]] || []) { const q = this.pts[j], d = Math.hypot(q[3] - p[3], q[4] - p[4]); if (d <= max && this.sameLand(a, [q[2], q[3], q[4]])) l.push([j, d * 1.35]); }
+    return l.sort((x, y) => x[1] - y[1]).slice(0, k);
+  }
+  // o: side, level, mount, cls, hearth (place), dala, pref, avoid:Set, noTele, noShip
+  route(S, G, o) {
+    const n = this.nT, side = o.side, g = this.base(side, o.brave), M = MOUNTS[o.mount] || MOUNTS.foot, avoid = o.avoid || new Set();
+    const pts = this.pts, band = o.level <= 20 ? 16 : o.level <= 40 ? 4 : 1, DF = [1, 1.15, 1.6, 4], hop = o.pref === 'simple' ? 150 : 0;
+    const extra = [[S.name, 's', S.m, S.x, S.y, 'n', S.z], [G.name, 'g', G.m, G.x, G.y, 'n', G.z]], tele = [];
+    const addTele = (p, label, t) => { extra.push([p[0], 'x', p[1], p[2], p[3], 'n', this.zoneAt(p[1], p[2], p[3])]); tele.push([n + extra.length - 1, label, t, p[0]]); };
+    if (!o.noTele) {
+      if (o.hearth) addTele([o.hearth.name, o.hearth.m, o.hearth.x, o.hearth.y], o.cls === 'shaman' ? 'Hearthstone or Astral Recall' : 'Hearthstone', 18);
+      if (o.dala && this.v === 'retail') addTele(CITY.db, 'Dalaran Hearthstone', 18);
+      if (o.cls === 'mage') for (const c of MAGE[this.v][side].split(' ')) addTele(CITY[c], 'Mage teleport', 18);
+      if (o.cls === 'druid') addTele(['Moonglade', 1, 7794, -2404], 'Teleport: Moonglade', 18);
+      if (o.cls === 'dk' && !['forever', 'era', 'tbc'].includes(this.v)) addTele(['Ebon Hold', 0, 2352, -5665], 'Death Gate', 18);
+    }
+    const N = n + extra.length, P = i => i < n ? pts[i] : extra[i - n];
+    const reg = i => i < n ? this.region_[i] : this.region(P(i)[2], P(i)[3], P(i)[4]);
+    const graphed = m => this.classic && m < 2;
+    const ground = M[1], free = [];
+    for (let i = n; i < N; i++) free.push(i);
+    const xw = {}; // walking edges touching extra nodes on graphed continents
+    const put = (a, b, y) => { (xw[a] ||= []).push([b, y, 0]); (xw[b] ||= []).push([a, y, 0]); };
+    for (const i of free) if (graphed(P(i)[2])) {
+      let l = this.near(P(i), 7, 1800); if (l.length < 3) l = this.near(P(i), 5, 5000).map(([j, y]) => [j, y * (y > 2400 ? 1.2 : 1)]); if (!l.length) l = this.near(P(i), 3, 1e5);
+      for (const [j, y] of l) put(i, j, y);
+      for (const j of free) if (j > i && P(j)[2] === P(i)[2] && this.sameLand(P(i).slice(2, 5), P(j).slice(2, 5))) { const d = Math.hypot(P(i)[3] - P(j)[3], P(i)[4] - P(j)[4]); if (d < 2200) put(i, j, d * (d < 1000 ? 1.3 : 1.7)); }
+    }
+    const zoneGoal = G.k === 'z', gz = G.z, inZone = i => { if (!zoneGoal || i >= n) return false; const p = pts[i]; if (p[6] !== gz || p[2] !== G.m) return false; if (p[1] === 'f') return true; const z = this.zones[gz]; return Math.abs(p[3] - (z[2] + z[4]) / 2) < (z[4] - z[2]) * .4 && Math.abs(p[4] - (z[3] + z[5]) / 2) < (z[5] - z[3]) * .4; };
+    // states: 0..N-1 on the ground, N..2N-1 in the air on a taxi
+    const cost = new Float64Array(2 * N).fill(Infinity), prev = new Int32Array(2 * N).fill(-1), via = new Array(2 * N), done = new Uint8Array(2 * N);
+    cost[n] = 0;
+    for (;;) {
+      let u = -1, c = Infinity; for (let i = 0; i < 2 * N; i++) if (!done[i] && cost[i] < c) { c = cost[i]; u = i; }
+      if (u < 0 || u === n + 1) break; done[u] = 1;
+      const go = (v, w, e) => { if (!done[v] && c + w < cost[v]) { cost[v] = c + w; prev[v] = u; via[v] = e; } };
+      if (u >= N) { const i = u - N; if (i < n) for (const [j, l] of g.taxi[i]) go(N + j, l / TAXI + (avoid.has('f' + j) && 1e5), { k: 'taxi', t: l / TAXI }); if (!avoid.has('f' + i)) go(i, 3, { k: 'land', t: 3 }); continue; }
+      const p = P(u), a = [p[2], p[3], p[4]];
+      const walkTo = (j, y, d) => { const r = Math.floor(d / band) % 4; go(j, y / ground * (o.pref === 'safe' ? DF[r] : 1) , { k: 'walk', t: y / ground, y, d: r }); };
+      if (u === n) for (const [j, label, t] of tele) go(j, t + hop, { k: 'tele', t, label });
+      if (inZone(u)) go(n + 1, 0, { k: 'in', t: 0 });
+      if (u < n) {
+        if (g.taxi[u].length && !avoid.has('f' + u)) go(N + u, 9 + hop, { k: 'board', t: 9 });
+        for (const [j, i] of g.link[u]) { const l = this.links[i]; if (avoid.has('l' + i) || (o.noShip && l[5]) || (o.noPortal && l[2] === 'portal')) continue; go(j, l[4] + l[5] + hop, { k: 'link', t: l[4] + l[5], i }); }
+        for (const [j, y, d] of g.walk[u]) walkTo(j, y, d);
+      }
+      for (const [j, y] of xw[u] || []) walkTo(j, y, 0);
+      if (!graphed(p[2])) {
+        const r = reg(u), fly = M[2] && this.canFly(...a), F = fly ? M[2] : ground, f = fly ? 1.05 : 1.35, take = fly ? 4 : 0;
+        const each = j => { if (j === u) return; const q = P(j), d = Math.hypot(q[3] - p[3], q[4] - p[4]); if (!fly && p[2] < 2 && !this.sameLand(a, q.slice(2, 5))) return; const t = d * f / F + (d > 150 ? take : 0); go(j, t, { k: fly && d > 150 ? 'fly' : 'walk', t, y: d * f, d: 0 }); };
+        for (const j of this.byRegion[r] || []) each(j);
+        for (const j of free) if (reg(j) === r) each(j);
+      }
+    }
+    if (!isFinite(cost[n + 1]) || cost[n + 1] >= 1e5) return null;
+    const chain = []; for (let u = n + 1; u !== n; u = prev[u]) chain.push([prev[u], u, via[u]]); chain.reverse();
+    const pos = u => { const p = P(u % N); return { m: p[2], x: p[3], y: p[4], z: p[6], name: p[0], kind: p[1], i: u % N }; };
+    const steps = []; let cur = null;
+    for (const [a, b, e] of chain) {
+      const A = pos(a), B = pos(b);
+      if (e.k === 'in') continue;
+      if (e.k === 'board') { cur = { k: 'taxi', from: A, to: A, t: e.t, path: [A], via: [] }; steps.push(cur); continue; }
+      if (e.k === 'taxi') { if (cur.path.length > 1) cur.via.push(cur.to); cur.to = B; cur.path.push(B); cur.t += e.t; continue; }
+      if (e.k === 'land') { cur.t += e.t; cur = null; continue; }
+      const last = steps[steps.length - 1];
+      if ((e.k === 'walk' || e.k === 'fly') && last && last.k === e.k) { last.via.push(last.to); last.to = B; last.path.push(B); last.t += e.t; last.y += e.y; last.d = Math.max(last.d, e.d); continue; }
+      const s = { k: e.k, from: A, to: B, t: e.t, path: [A, B], via: [], y: e.y || 0, d: e.d || 0 };
+      if (e.k === 'link') { const l = this.links[e.i]; Object.assign(s, { k: l[2], li: e.i, wait: l[5], bn: l[6], hint: l[7] }); }
+      if (e.k === 'tele') s.label = e.label;
+      steps.push(s);
+    }
+    const kept = steps.filter(s => !((s.k === 'walk' || s.k === 'fly') && s.y < 25));
+    return { steps: kept, time: steps.reduce((t, s) => t + s.t, 0) };
+  }
+  plan(S, G, o) {
+    let best = this.route(S, G, o); if (!best && !o.brave) { o = { ...o, brave: true }; best = this.route(S, G, o); if (best) best.brave = true; } if (!best) return [];
+    const sig = r => r.steps.map(s => s.k + (s.k === 'walk' || s.k === 'fly' ? '' : s.to.i)).join('|'), res = [best], seen = new Set([sig(best)]);
+    const tryIt = (x, label) => { const r = this.route(S, G, { ...o, ...x }); if (r && !seen.has(sig(r)) && r.time < Math.max(best.time * 2.6, best.time + 300)) { seen.add(sig(r)); r.label = label; res.push(r); } };
+    if (best.steps.some(s => s.k === 'tele')) tryIt({ noTele: true }, 'No teleports');
+    if (best.steps.some(s => s.wait)) tryIt({ noShip: true }, 'No boats or zeppelins');
+    const major = best.steps.filter(s => s.k !== 'walk' && s.k !== 'fly' && s.k !== 'tele').sort((a, b) => b.t - a.t)[0];
+    if (major) { const av = new Set(o.avoid); av.add(major.k === 'taxi' ? 'f' + major.to.i : 'l' + major.li); tryIt({ avoid: av }, 'Different way'); }
+    if (o.pref !== 'simple') tryIt({ pref: 'simple' }, 'Fewer changes');
+    if (o.pref !== 'safe' && this.classic) tryIt({ pref: 'safe' }, 'Safer roads');
+    const [f, ...rest] = res; return [f, ...rest.sort((a, b) => a.time - b.time).slice(0, 3)];
+  }
+}
+root.Planner = { VERSIONS, MOUNTS, mountsFor, defaultMount, World, norm };
+if (typeof module !== 'undefined') module.exports = root.Planner;
+})(typeof window !== 'undefined' ? window : globalThis);

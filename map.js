@@ -4,7 +4,7 @@ class RealMap {
     Object.assign(this, { el, T: tiles, g, o, pics: new Map(), step: null, leg: null });
     this.have = Object.fromEntries(Object.entries(tiles.t).map(([z, l]) => [z, new Set(l)]));
     const name = o.W.continent(g.pts[0]);
-    el.innerHTML = `<svg tabindex="0" role="application" aria-label="Map of ${o.esc(name)} with the route drawn on it. Arrow keys move it, plus and minus zoom."><g class="pics"></g><g class="over"></g></svg><h3>${o.esc(name)}</h3><div class="zoom"><button type="button" data-z="in" aria-label="Zoom in">+</button><button type="button" data-z="out" aria-label="Zoom out">−</button><button type="button" data-z="all">Whole route</button></div>`;
+    el.innerHTML = `<svg tabindex="0" role="application" aria-label="Map of ${o.esc(name)} with the route drawn on it. Arrow keys move it, plus and minus zoom."><g class="pics"></g><g class="over"></g></svg><h3>${o.esc(name)}</h3><div class="zoom"><button type="button" data-z="in" aria-label="Zoom in">+</button><button type="button" data-z="out" aria-label="Zoom out">−</button><button type="button" data-z="all">Whole route</button></div><p class="lost" role="status"></p>`;
     this.svg = el.querySelector('svg'); this.P = el.querySelector('.pics'); this.O = el.querySelector('.over');
     this.w = el.clientWidth || 600; this.h = el.clientHeight || 400; this.whole(); this.events();
     new ResizeObserver(() => { if (!el.isConnected || !el.clientWidth || el.clientWidth === this.w) return; this.w = el.clientWidth; this.h = el.clientHeight; this.draw(); }).observe(el);
@@ -25,17 +25,25 @@ class RealMap {
     const T = this.T; this.cx = Math.max(T.x - T.h * T.u, Math.min(T.x, this.cx)); this.cy = Math.max(T.y - T.w * T.u, Math.min(T.y, this.cy));
     if (!this.busy) { this.busy = true; requestAnimationFrame(() => { this.busy = false; this.paint(); }); }
   }
+  // a picture that fails to load is tried again, waiting longer each time, for as long as it is on the map
+  fetch(i, url) {
+    let n = 0;
+    i.addEventListener('load', () => { n = 0; delete i.dataset.lost; this.tell(); });
+    i.addEventListener('error', () => { if (!i.isConnected) return; if (++n > 1) { i.dataset.lost = 1; this.tell(); } setTimeout(() => { if (i.isConnected) i.setAttribute('href', `${url}&try=${n}`); }, Math.min(15000, 500 * 2 ** n)); });
+    i.setAttribute('href', url);
+  }
+  tell() { const t = this.P.querySelector('[data-lost]') ? 'Part of this map didn’t load. Trying again…' : '', p = this.el.querySelector('.lost'); if (p.textContent !== t) p.textContent = t; }
   paint() {
     const { T, w, h, s } = this, dpr = Math.min(2, devicePixelRatio || 1); this.svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
     let z = 2; while (z > 0 && s * T.u * 2 ** (2 - z) * dpr < .72) z--;
     const size = 512 * T.u * 2 ** (2 - z), S = size * s, want = new Set(), [ox, oy] = this.px(T.x, T.y);
     const add = (z, r, c, S) => { const k = `${z}/${r}_${c}`; if (!this.have[z].has(`${r}_${c}`)) return; want.add(k); let i = this.pics.get(k);
-      if (!i) { i = document.createElementNS('http://www.w3.org/2000/svg', 'image'); i.setAttribute('href', `maps/${this.g.m}/${k}.webp?v=1`); i.setAttribute('preserveAspectRatio', 'none'); this.pics.set(k, i); const after = [...this.P.children].find(q => +q.dataset.z > z); i.dataset.z = z; this.P.insertBefore(i, after || null); }
+      if (!i) { i = document.createElementNS('http://www.w3.org/2000/svg', 'image'); this.fetch(i, `maps/${this.g.m}/${k}.webp?v=1`); i.setAttribute('preserveAspectRatio', 'none'); this.pics.set(k, i); const after = [...this.P.children].find(q => +q.dataset.z > z); i.dataset.z = z; this.P.insertBefore(i, after || null); }
       i.setAttribute('x', ox + c * S); i.setAttribute('y', oy + r * S); i.setAttribute('width', S + .6); i.setAttribute('height', S + .6); };
     const cover = (z, S) => { for (let r = Math.max(0, Math.floor(-oy / S)); r * S + oy < h; r++) for (let c = Math.max(0, Math.floor(-ox / S)); c * S + ox < w; c++) add(z, r, c, S); };
     if (z) cover(0, 512 * T.u * 4 * s); cover(z, S); // the coarse picture stays underneath while sharp ones load
     for (const [k, i] of this.pics) if (!want.has(k)) { i.remove(); this.pics.delete(k); }
-    this.O.innerHTML = this.over();
+    this.tell(); this.O.innerHTML = this.over();
   }
   over() {
     const { o, g, w, h, s } = this, { W, r, a, b, esc } = o, f = n => n.toFixed(1), at = p => this.px(p.x, p.y), seen = ([x, y], m = 0) => x > -m && x < w + m && y > -m && y < h + m, here = p => p && p.m === g.m && W.region(p.m, p.x, p.y) === g.k;

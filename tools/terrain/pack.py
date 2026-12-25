@@ -83,6 +83,8 @@ JOIN=[(1,(2010,-760),(1480,-600)),(1,(-4650,-1834),(-4701,-1849)),(1,(-5386,-248
 # Howling Fjord's lifts: foot, top
 LIFTS=JOIN[1:5]+[(571,(1694,-5819),(1681,-5823)),(571,(406,-6185),(423,-6181)),(571,(948,-6077),(960,-6065)),(571,(390,-3944),(402,-3956)),(571,(-127,-4677),(-27,-4627))]
 JOIN+=LIFTS[4:]
+# the Mists continents: Timbermaw Hold's Moonglade door, the gate from Tanaris to Uldum
+JOIN+=[(101,(-8929,-1965),(-8929,-1905)),(101,(7400,-2196),(7340,-2196))]
 def join(m,g):
     import heapq
     y0,x0=np.load(f'out/{m}.npz')['org']
@@ -129,7 +131,7 @@ def main(m):
     for mm,a,b in LIFTS:
         if mm==m:sp.append(['the lift','lift',(a[0]+b[0])//2,(a[1]+b[1])//2,30])
     h,w=g.shape;f=g.ravel();pk=(f[0::4]|f[1::4]<<2|f[2::4]<<4|f[3::4]<<6).astype('u1')
-    j=json.dumps(dict(m=m,x0=round(float(X),2),y0=round(float(Y),2),cell=2*U,w=w,h=h,areas=areas,spans=sp),ensure_ascii=False,separators=(',',':')).encode()
+    j=json.dumps(dict(m=m%100 if m in(100,101) else m,x0=round(float(X),2),y0=round(float(Y),2),cell=2*U,w=w,h=h,areas=areas,spans=sp),ensure_ascii=False,separators=(',',':')).encode()
     b=gzip.compress(struct.pack('<I',len(j))+j+pk.tobytes()+lut[A].tobytes(),9,mtime=0);open(f'{OUT}{m}.bin','wb').write(b)
     print(m,'grid',g.shape,'cells',np.bincount(f,minlength=4),'areas',len(areas),'spans',len(sp),'KB',len(b)//1024)
 for m in map(int,sys.argv[1:]):main(m)

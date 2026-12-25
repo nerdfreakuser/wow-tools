@@ -5,7 +5,7 @@ F.get=lambda i,ver=None:net.get(i,own=False)
 _,_,_,NM=pickle.load(open('use.pkl','rb'))
 FLOORS=re.compile('bridge|platform|ramp|stair|dock|plank|walkway|elevator|lift|floor|deck|pier|scaffold|path|disc|disk|span')
 for m in map(int,sys.argv[1:]):
-    T=F.tiles(m);t=time.time();n=0;wm=set();mm=set()
+    net.use(m);T=F.tiles(m);t=time.time();n=0;wm=set();mm=set()
     for i,f in enumerate(T.values()):
         r=F.get(f[0])
         if r and (m==530 or F.has_land(r)):

@@ -18,7 +18,7 @@ class Ground {
   }
   // the ground as version v has it: land that only WoW Forever added is closed in the others
   as(v) {
-    if (v === 'forever') return this; if (this.old) return this.old;
+    if (v === 'forever' || v === 'mop') return this; if (this.old) return this.old;
     const o = this.old = Object.create(this), g = o.g = this.g.slice(), shut = this.areas.map(a => NEW.has(a[0]) || NEW.has(a[1]));
     for (let i = 0; i < g.length; i++) { const k = this.ar[((i / this.w | 0) >> 2) * this.aw + (i % this.w >> 2)]; if (k && shut[k - 1]) g[i] = 0; }
     return o;
@@ -113,19 +113,30 @@ class Ground {
     return out;
   }
 }
-// Lands with real ground, by game version. Later versions changed the old continents, so they are left out.
+// Lands with real ground, by game version. Retail changed them again, so it is left out.
 Ground.NEW = NEW;
-Ground.LANDS = { forever: [0, 1, 2991], era: [0, 1], tbc: [0, 1, 530], wrath: [0, 1, 530, 571], mop: [530, 571] };
+Ground.LANDS = { forever: [0, 1, 2991], era: [0, 1], tbc: [0, 1, 530], wrath: [0, 1, 530, 571], mop: [0, 1, 530, 571] };
+// Mists has the old continents as Cataclysm reshaped them: their files are ground/100.bin and maps/100/, 101 for Kalimdor
+Ground.file = (v, m) => v === 'mop' && m < 2 ? m + 100 : m;
+// every ground file, for the tools
+Ground.FILES = [0, 1, 2991, 530, 571, 100, 101];
 // map 530 also holds Quel'Thalas and the Azuremyst Isles, which have no ground map: only Outland's corner counts
-Ground.covers = (v, m, x, y) => (Ground.LANDS[v] || []).includes(m) && (m !== 530 || y > -3000);
+Ground.covers = (v, m, x, y) => (Ground.LANDS[v] || []).includes(m) && (m !== 530 || y > -3000) && !(v === 'mop' && Ground.deep(m, x, y));
+// Vashj'ir lies on the sea floor
+Ground.deep = (m, x, y) => m === 0 && y > 2800 && x < -2500;
 // Gives each walking step its true path, length, time and directions. g: map id -> Ground
 Ground.refine = (W, routes, g, o) => {
   for (const r of routes) r.steps.forEach((s, i) => {
     const G = g[s.from.m]; if (s.k !== 'walk' || !G || s.real || W.sky(s.from.m, s.from.x, s.from.y) || W.sky(s.to.m, s.to.x, s.to.y)) return; // Dalaran's streets are not on the ground map
-    const p = G.path(s.path.map(q => [q.x, q.y])); if (!p || s.y > 300 && p.yards > s.y * 2 + 600) return; // the ground map has a gap here: keep the estimate
-    const last = i === r.steps.length - 1 && s.to.kind === 'g', to = last ? s.to.name : W.label(s.to), t = Math.max(5, (p.yards - p.swim) / o.speed + p.swim / SWIM);
-    r.time += t - s.t; s.t = t; s.y = p.yards; s.real = p;
+    if (G.m === 1 && [s.from, s.to].every(p => W.label(p).includes('Thunder Bluff'))) return; // on top of the mesa: not on the ground map
+    const pts = s.path.map(q => [q.x, q.y]); let p = G.path(pts), gap = 0;
+    // the end is out of the ground map's reach (a door inside a cliff): real path to the stop before it, then the rest as the crow flies
+    if (!p && pts.length > 2 && (p = G.path(pts.slice(0, -1)))) gap = hyp(pts[pts.length - 1], pts[pts.length - 2]);
+    if (!p || s.y > 300 && p.yards > s.y * 2 + 600) return; // the ground map has a gap here: keep the estimate
+    const last = i === r.steps.length - 1 && s.to.kind === 'g', goal = last ? s.to.name : W.label(s.to), near = s.path[s.path.length - 2], to = gap ? W.label(near) : goal, t = Math.max(5, (p.yards - p.swim) / o.speed + p.swim / SWIM + gap * 1.35 / o.speed);
+    r.time += t - s.t; s.t = t; s.y = p.yards + gap * 1.35; s.real = p;
     p.steps = G.directions(p, { level: o.level, from: W.label(s.from), to, skip: to });
+    if (gap) p.steps[p.steps.length - 1].text += ` ${goal} is about ${round(gap)} yards further ${COMPASS[(Math.round(Math.atan2(s.to.y - near.y, s.to.x - near.x) / (Math.PI / 4)) + 8) % 8]}.`;
     // Thunder Bluff sits on top of its lifts, which the ground map can't show
     const tb = 'Thunder Bluff', first = p.steps[0], end = p.steps[p.steps.length - 1]; if (G.m === 1 && p.off > 25 && first) { const A = W.nameOf && W.label(s.from).includes(tb), B = to.includes(tb); if (A && !B) first.text = 'Take a lift down from ' + tb + '. ' + first.text; if (B && !A) end.text += ' Take a lift up.'; }
     for (const d of p.steps) { const z = W.zones.findIndex(q => q[0] === d.zone && q[1] === G.m), c = z < 0 ? '' : W.coords(G.m, d.x, d.y, z); d.at = c ? `${d.zone} ${c}` : ''; }

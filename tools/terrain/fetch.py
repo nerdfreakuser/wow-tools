@@ -1,10 +1,10 @@
 import sys,struct,os,time,urllib.request,concurrent.futures as cf
-V='1.60.1.71619';WDT={0:775971,1:782779,2991:7198644,530:828395,571:822688}
-WEB={530,571}   # lands the Forever install doesn't have: read through net.py
-table=lambda n,m:f'{n}_wrath.csv' if m in WEB else f'{n}.csv'
+V='1.60.1.71619';WDT={0:775971,1:782779,2991:7198644,530:828395,571:822688,100:775971,101:782779}
+WEB={530,571,100,101}   # lands the Forever install doesn't have: read through net.py
+table=lambda n,m:f'{n}_mop.csv' if m in(100,101) else f'{n}_wrath.csv' if m in WEB else f'{n}.csv'
 def source(m):
     if m in WEB:
-        import net;return type('Net',(),{'get':staticmethod(lambda i:net.get(i,web=False))})
+        import net;net.use(m);return type('Net',(),{'get':staticmethod(lambda i:net.get(i,web=False))})
     import casc,io,contextlib
     with contextlib.redirect_stdout(io.StringIO()):return casc.Casc()
 def get(fid,ver=V):

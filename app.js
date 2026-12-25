@@ -31,10 +31,10 @@ async function world(v) {
 const unzip = async r => new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 // real ground for the walking parts; without it the planner still works, with plain maps and estimates
 async function ground(ms) {
-  tiles ??= await fetch('maps/index.json?v=2').then(r => r.ok ? r.json() : null).catch(() => null);
-  await Promise.all(ms.map(async m => { try { grounds[m] ??= fetch(`ground/${m}.bin?v=2`).then(r => { if (!r.ok) throw 0; return unzip(r); }).then(b => new Ground(b)); grounds[m] = await grounds[m]; } catch { delete grounds[m]; } }));
+  tiles ??= await fetch('maps/index.json?v=3').then(r => r.ok ? r.json() : null).catch(() => null);
+  await Promise.all(ms.map(m => Ground.file(st.v, m)).filter(m => !tiles || tiles[m]).map(async m => { try { grounds[m] ??= fetch(`ground/${m}.bin?v=2`).then(r => { if (!r.ok) throw 0; return unzip(r); }).then(b => new Ground(b)); grounds[m] = await grounds[m]; } catch { delete grounds[m]; } }));
 }
-const hasTiles = g => tiles && tiles[g.m] && Ground.covers(st.v, g.m, g.pts[0].x, g.pts[0].y);
+const hasTiles = g => tiles && tiles[Ground.file(st.v, g.m)] && Ground.covers(st.v, g.m, g.pts[0].x, g.pts[0].y);
 function controls() {
   $('versions').querySelectorAll('input').forEach(i => i.checked = i.value === st.v);
   $('side-' + st.side).checked = true; $('level').value = st.level; $('level').max = VERSIONS[st.v].max;
@@ -60,7 +60,7 @@ async function run() {
   if (!a || !b) { $('tabs').innerHTML = $('maps').innerHTML = ''; const m = !a && st.from ? ['from', a] : !b && st.to ? ['to', b] : null; $('log').innerHTML = m ? `<h2 class="sum">Can’t find “${esc(st[m[0]])}”</h2><p>${VERSIONS[st.v].name} has no place with that name. Try the zone instead, or pick another version.</p>` : '<h2 class="sum">Where to?</h2><p>Fill in both places to see the route.</p>'; drawMaps(null, a, b); return; }
   const o = { side: st.side, level: st.level, mount: st.mount, cls: st.cls, pref: st.pref, dala: st.dala, noTaxi: !!st.nofp, hearth: h, avoid: new Set(st.avoid.filter(x => x.v === st.v).map(x => x.id)) };
   await ground(Ground.LANDS[st.v] || []); if (my !== job) return;
-  const gr = W.ground = Object.fromEntries((Ground.LANDS[st.v] || []).filter(m => grounds[m]).map(m => [m, grounds[m].as(st.v)])), rs = W.plan(a, b, o);
+  const gr = W.ground = Object.fromEntries((Ground.LANDS[st.v] || []).map(m => [m, grounds[Ground.file(st.v, m)]]).filter(q => q[1]).map(([m, q]) => [m, q.as(st.v)])), rs = W.plan(a, b, o);
   const main = rs[0]; Ground.refine(W, rs, gr, { level: st.level, speed: (MOUNTS[st.mount] || MOUNTS.foot)[1], pref: st.pref });
   if (main && rs[0] !== main) { main.label = 'Another way'; }
   routes = rs; routes.a = a; routes.b = b; show();
@@ -100,7 +100,7 @@ function drawMaps(r, a, b) {
   const span = g => { const X = g.pts.map(p => p.x), Y = g.pts.map(p => p.y); return Math.max(Math.max(...X) - Math.min(...X), Math.max(...Y) - Math.min(...Y)); };
   let list = order.map(k => segs[k]); if (list.length > 2) list = list.filter((g, i) => i === 0 || i === last || span(g) > 700).slice(0, 5);
   live.length = 0; $('maps').innerHTML = list.map((g, i) => hasTiles(g) ? `<div class="map real" data-n="${i}" style="aspect-ratio:600/${list.length > 2 ? 330 : list.length > 1 ? 400 : 620}"></div>` : map(g, a, b, r, list.length)).join('');
-  list.forEach((g, i) => { if (hasTiles(g)) live.push(new RealMap($('maps').querySelector(`[data-n="${i}"]`), tiles[g.m], g, { W, a, b, r, side: st.side, esc })); });
+  list.forEach((g, i) => { if (hasTiles(g)) live.push(new RealMap($('maps').querySelector(`[data-n="${i}"]`), tiles[Ground.file(st.v, g.m)], g, { file: Ground.file(st.v, g.m), W, a, b, r, side: st.side, esc })); });
 }
 function map(g, a, b, r, n) {
   const w = 600, h = n > 2 ? 270 : n > 1 ? 340 : 560;

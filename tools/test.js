@@ -1,9 +1,9 @@
 // node tools/test.js : sanity checks on real routes
 const fs=require('fs'),P=require('../engine.js');let bad=0;
-const Ground=require('../paths.js'),GR={};for(const m of [0,1,2991,530,571])if(fs.existsSync(`${__dirname}/../ground/${m}.bin`))GR[m]=new Ground(require('zlib').gunzipSync(fs.readFileSync(`${__dirname}/../ground/${m}.bin`)));
+const Ground=require('../paths.js'),GR={};for(const m of Ground.FILES)if(fs.existsSync(`${__dirname}/../ground/${m}.bin`))GR[m]=new Ground(require('zlib').gunzipSync(fs.readFileSync(`${__dirname}/../ground/${m}.bin`)));
 const only=process.argv[2]; // node tools/test.js [version]: one version's checks
 
-const W={};for(const v in P.VERSIONS)if(!only||only===v){W[v]=new P.World(v,JSON.parse(fs.readFileSync(__dirname+'/../data/'+v+'.json')));if(Ground.LANDS[v])W[v].ground=Object.fromEntries(Ground.LANDS[v].filter(m=>GR[m]).map(m=>[m,GR[m].as(v)]))}
+const W={};for(const v in P.VERSIONS)if(!only||only===v){W[v]=new P.World(v,JSON.parse(fs.readFileSync(__dirname+'/../data/'+v+'.json')));if(Ground.LANDS[v])W[v].ground=Object.fromEntries(Ground.LANDS[v].map(m=>[m,GR[Ground.file(v,m)]]).filter(q=>q[1]).map(([m,g])=>[m,g.as(v)]))}
 const run=(v,side,from,to,x={},check)=>{if(only&&only!==v)return;const w=W[v],a=w.search(from)[0],b=w.search(to)[0];const level=x.level||P.VERSIONS[v].max;if(!a||!b){bad++;return console.log('BAD no place',v,from,to)}const o={side,level,mount:P.defaultMount(v,level),pref:'fast',avoid:new Set(),...x};if(typeof o.hearth=='string')o.hearth=w.search(o.hearth)[0];const t=Date.now(),r=w.plan(a,b,o),ms=Date.now()-t;
  const d=r[0]&&r[0].steps.map(s=>`${s.k}→${s.bn&&s.k!='taxi'?s.bn:w.label(s.to)} ${Math.round(s.t)}s${s.y?' '+Math.round(s.y)+'yd':''}`).join(' | ');
  const ok=r.length&&(!check||check(r[0],w));if(!ok)bad++;console.log(`${ok?'ok ':'BAD'} [${v} ${side}] ${a?.name} (${a&&w.where(a)}) => ${b?.name} (${b&&w.where(b)}) ${r[0]&&(r[0].time/60).toFixed(1)}m alts:${r.slice(1).map(q=>q.label+' '+(q.time/60).toFixed(1)).join(', ')} ${ms}ms\n     ${d}`)};
@@ -19,6 +19,8 @@ run('tbc','h','thrallmar',"zabra'jin",foot,real(530));run('tbc','a','shattrath',
 const never=(v,side,from,to)=>{if(only&&only!==v)return;const w=W[v],r=w.plan(w.search(from)[0],w.search(to)[0],{side,level:68,pref:'fast',avoid:new Set(),...foot});if(r.length){bad++;console.log('BAD walked to',to,v)}else console.log('ok  fly only',to,v)};
 never('tbc','a','shattrath',"ogri'la");
 run('wrath','a','valgarde','westguard keep',foot,real(571));run('wrath','h','warsong hold','nesingwary base camp',foot,real(571));run('wrath','a','wyrmrest temple','k3',foot,real(571));run('mop','h','new agamand','vengeance landing',foot,real(571));
+run('mop','h','orgrimmar','the crossroads',foot,real(1));run('mop','a','theramore','gadgetzan',foot,real(1));run('mop','h','thunder bluff','orgrimmar',foot,has('zeppelin'));run('mop','a','gadgetzan','ramkahen',foot,r=>r.steps.length===1&&r.steps[0].y<6500);run('mop','h','everlook','moonglade',foot,real(1));
+run('mop','h','moonglade','sanctuary of malorne',foot,has('portal')); // Hyjal is ringed by cliffs
 never('wrath','h','warsong hold',"death's rise");never('wrath','a','wyrmrest temple','dalaran');never('wrath','a','k3','frosthold');
 run('wrath','a','valiance keep','dalaran',{mount:'g60',level:70},r=>r.steps.some(s=>s.k==='taxi'));run('wrath','a','valiance keep','dalaran',{},r=>r.steps.some(s=>s.k==='fly'||s.k==='taxi'));
 run('wrath','a','sw','icecrown citadel');run('wrath','h','org','dalaran');run('wrath','a','dalaran','ironforge',{},has('portal'));

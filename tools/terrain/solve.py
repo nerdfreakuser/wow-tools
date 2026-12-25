@@ -159,7 +159,7 @@ if __name__=='__main__':
     L=list(objects(C,m));L.sort(key=lambda o:-len(o[2])*o[0])
     for w,q,T in L:
         raster(T,FL,WL,H,X0,Y0,w);n+=1
-        if w and max(q[11]-q[8],q[13]-q[10])>560 and len(T)>45000:   # a city: the ground beneath it is only a filler
+        if w and max(q[11]-q[8],q[13]-q[10])>560 and len(T)>45000 and (m,q[0])!=(101,323174):   # a city: the ground beneath it is only a filler (not in Cataclysm's Orgrimmar)
             i0,i1=[int(np.clip((X0-v)/U,0,H.shape[0])) for v in(T[...,0].max(),T[...,0].min())];j0,j1=[int(np.clip((Y0-v)/U,0,H.shape[1])) for v in(T[...,1].max(),T[...,1].min())]
             f=np.pad(~np.isnan(FL[i0:i1,j0:j1,0]),16);f=nd.binary_fill_holes(nd.binary_closing(f,np.ones((3,3)),iterations=8))[16:-16,16:-16];
             h=H[i0:i1,j0:j1];has=~np.isnan(FL[i0:i1,j0:j1,0]);step=np.zeros_like(f)
@@ -168,7 +168,7 @@ if __name__=='__main__':
                     step|=(np.abs(np.roll(FL[i0:i1,j0:j1],(a,b),(0,1))-h[...,None])<3.5).any(2)
             f&=~step;HO[i0:i1,j0:j1]|=f;print('city',q[0],round(Z-q[4]),round(Z-q[2]),int(f.sum()))
     print('objects',n,'floor cells',int((~np.isnan(FL[...,0])).sum()),round(time.time()-t),'s',flush=True)
-    d=json.load(open(os.path.dirname(os.path.abspath(__file__))+'/../../data/'+('wrath' if m in F.WEB else 'forever')+'.json'));P=[(int((X0-p[3])/U),int((Y0-p[4])/U)) for p in d['pts'] if p[2]==m and p[1] in 'wftd' and ' - ' not in p[0]]
+    d=json.load(open(os.path.dirname(os.path.abspath(__file__))+'/../../data/'+('mop' if m in(100,101) else 'wrath' if m in F.WEB else 'forever')+'.json'));P=[(int((X0-p[3])/U),int((Y0-p[4])/U)) for p in d['pts'] if p[2]==(m-100 if m in(100,101) else m) and p[1] in 'wftd' and ' - ' not in p[0]]
     P=np.array([p for p in P if 0<=p[0]<H.shape[0] and 0<=p[1]<H.shape[1] and np.isnan(FL[max(0,p[0]-6):p[0]+7,max(0,p[1]-6):p[1]+7]).mean()>.985],'i8')
     BAD=np.isin(D['LT'],list(lava(m)))
     o,near,zl,zh,wt,kh=flood(H,D['S'].astype('f8'),D['W'].astype('f8'),BAD,D['R'].astype('f8'),HO,FL,WL,P,ST)

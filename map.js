@@ -38,7 +38,7 @@ class RealMap {
     let z = 2; while (z > 0 && s * T.u * 2 ** (2 - z) * dpr < .72) z--;
     const size = 512 * T.u * 2 ** (2 - z), S = size * s, want = new Set(), [ox, oy] = this.px(T.x, T.y);
     const add = (z, r, c, S) => { const k = `${z}/${r}_${c}`; if (!this.have[z].has(`${r}_${c}`)) return; want.add(k); let i = this.pics.get(k);
-      if (!i) { i = document.createElementNS('http://www.w3.org/2000/svg', 'image'); this.fetch(i, `maps/${this.g.m}/${k}.webp?v=1`); i.setAttribute('preserveAspectRatio', 'none'); this.pics.set(k, i); const after = [...this.P.children].find(q => +q.dataset.z > z); i.dataset.z = z; this.P.insertBefore(i, after || null); }
+      if (!i) { i = document.createElementNS('http://www.w3.org/2000/svg', 'image'); this.fetch(i, `maps/${this.o.file}/${k}.webp?v=1`); i.setAttribute('preserveAspectRatio', 'none'); this.pics.set(k, i); const after = [...this.P.children].find(q => +q.dataset.z > z); i.dataset.z = z; this.P.insertBefore(i, after || null); }
       i.setAttribute('x', ox + c * S); i.setAttribute('y', oy + r * S); i.setAttribute('width', S + .6); i.setAttribute('height', S + .6); };
     const cover = (z, S) => { for (let r = Math.max(0, Math.floor(-oy / S)); r * S + oy < h; r++) for (let c = Math.max(0, Math.floor(-ox / S)); c * S + ox < w; c++) add(z, r, c, S); };
     if (z) cover(0, 512 * T.u * 4 * s); cover(z, S); // the coarse picture stays underneath while sharp ones load

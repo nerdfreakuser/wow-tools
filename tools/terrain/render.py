@@ -26,7 +26,7 @@ def paint(m):
     ok=0
     for i in ids:
         f=NM.get(int(i),'') if i else '';n=f.split('/')[-1];c=next((c for r,c in PAL if re.search(r,n)),None) or next((c for r,c in PAL if re.search(r,f)),None);ok+=c is not None
-        k=next((k for r,k in TINT if re.search(r,f)),None) if m in F.WEB else None
+        k=next((k for r,k in TINT if re.search(r,f)),None) if m in(530,571) else None
         if k is not None:c=tuple(.22*a+.78*b for a,b in zip(c or k,k))
         lut[i]=c if c is not None else (1,2,3)
     print('ground textures with a colour',ok,'of',len(ids))

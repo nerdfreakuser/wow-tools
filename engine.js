@@ -90,7 +90,7 @@ class World {
   // Dalaran floats: nothing walks between it and the forest below
   sky(m, x, y) { return m === 571 && Math.hypot(x - 5807, y - 588) < 430; }
   // lands where walking follows measured links (this.graphs, from tools/measure.js) instead of straight lines
-  graphed(m, x, y) { return m < 2 ? this.classic : !!this.graphs?.includes(m) && (m !== 530 || y > -3000) && !this.sky(m, x, y); }
+  graphed(m, x, y) { return m < 2 ? this.classic || !!this.graphs?.includes(m) && !(m === 0 && y > 2800 && x < -2500) /* Vashj'ir: the sea floor */ : !!this.graphs?.includes(m) && (m !== 530 || y > -3000) && !this.sky(m, x, y); }
   sameLand(a, b) { if (a[0] !== b[0]) return false; const p = this.land(...a), q = this.land(...b); return p === '0' || q === '0' || p === q; }
   canFly(m, x, y) {
     if (this.v === 'era' || this.v === 'forever') return false;
@@ -185,7 +185,7 @@ class World {
     for (const i of free) if (graphed(P(i))) {
       let l = this.near(P(i), this.ground?.[P(i)[2]] ? 12 : 7, 1800); if (l.length < 3) l = this.near(P(i), 5, 5000).map(([j, y]) => [j, y * (y > 2400 ? 1.2 : 1)]); if (!l.length) l = this.near(P(i), 3, 1e5);
       // on the old continents a gap in the ground map falls back to an estimate; elsewhere it usually means a cliff or the void
-      const join = (j, est) => { const y = this.walked(P(i), P(j), P(i)[2] > 1 && this.ground?.[P(i)[2]] ? null : est); if (y != null) put(i, j, y); };
+      const join = (j, est) => { const y = this.walked(P(i), P(j), (P(i)[2] > 1 || !this.classic && est > ((i === n ? S : i === n + 1 ? G : S).k === 'd' ? 1300 : 550)) && this.ground?.[P(i)[2]] ? null : est); if (y != null) put(i, j, y); };
       for (const [j, y] of l) if (graphed(P(j))) join(j, y);
       for (const j of free) if (j > i && P(j)[2] === P(i)[2] && graphed(P(j)) && this.sameLand(P(i).slice(2, 5), P(j).slice(2, 5))) { const d = Math.hypot(P(i)[3] - P(j)[3], P(i)[4] - P(j)[4]); if (d < 2200) join(j, d * (d < 1000 ? 1.3 : 1.7)); }
     }

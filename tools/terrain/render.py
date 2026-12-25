@@ -1,0 +1,77 @@
+"""our own parchment-style drawing of each land, cut into WebP tiles: maps/<map>/<zoom>/<row>_<col>.webp"""
+import re,sys,struct,pickle,json,os,numpy as np,casc
+from PIL import Image,ImageDraw,ImageFilter
+from scipy import ndimage as nd
+Z=17066.66667;U=Z/4096;SITE=os.path.normpath(os.path.dirname(os.path.abspath(__file__))+'/../..')+'/';OUT=SITE+'maps/'
+_,_,_,NM=pickle.load(open('use.pkl','rb'))
+def avg(b):
+    '''average colour of a texture, from its smallest picture'''
+    if not b or b[:4]!=b'BLP2':return None
+    enc=b[8];alpha=b[9];off=struct.unpack_from('<16I',b,20);sz=struct.unpack_from('<16I',b,84);k=max(i for i in range(16) if sz[i])
+    if enc==2:
+        o=off[k]+(8 if alpha>1 else 0);a,c=struct.unpack_from('<2H',b,o);f=lambda v:np.array([(v>>11)*255/31,(v>>5&63)*255/63,(v&31)*255/31]);return (f(a)+f(c))/2
+    if enc==1:
+        p=np.frombuffer(b,'u1',1024,148).reshape(-1,4);i=np.frombuffer(b,'u1',1,off[k]);return p[i][0,2::-1].astype(float)
+    if enc==3:return np.frombuffer(b,'u1',4,off[k])[2::-1].astype(float)
+PAL=[('snow|ice|frost',(236,240,244)),('lava|magma|ember',(150,84,58)),('ash|burnt|char|scorch|blackrock',(128,112,100)),('plague|blight|fungus|slime',(160,146,92)),
+ ('sand|beach|desert|shore|dune|salt|tanaris|silithus',(232,208,146)),('jungle|fern|leaf|leaves|clover',(120,146,72)),('moss',(134,148,84)),('mudgrass|dirtgrass|grassdirt',(158,152,92)),('grass|weed|flower|crop|field|root|vine',(140,160,82)),
+ ('mud|muck|swamp|bog|marsh|wet',(130,122,84)),('rock|cliff|stone|crack|gravel|pebble|cobble|brick|road',(172,154,128)),('barrens|durotar|badland|thousand|desolace|searing',(206,158,104)),
+ ('dirt|base|ground|soil|earth',(182,150,102)),('elwynn|westfall|hillsbrad|arathi|mulgore|feralas|ashenvale|teldrassil|stranglethorn',(146,158,86)),('.tileset',(190,168,122))]
+def paint(m):
+    D=np.load(f'out/{m}.npz');H=D['H'];h,w=H.shape;y0,x0=D['org'];C=casc.Casc();G=D['G'];o=np.load(f'out/{m}.walk.npy');FL=np.load(f'out/{m}.floor.npy',mmap_mode='r')
+    has=np.kron(D['HAS'],np.ones((128,128),bool))[:h,:w] if D['HAS'].shape[0]*128==h else H>-9000
+    ids=np.unique(G);lut=np.zeros((int(ids.max())+1 if ids.max()<5e7 else 1,3),'f4')
+    ok=0
+    for i in ids:
+        f=NM.get(int(i),'') if i else '';n=f.split('/')[-1];c=next((c for r,c in PAL if re.search(r,n)),None) or next((c for r,c in PAL if re.search(r,f)),None);ok+=c is not None
+        lut[i]=c if c is not None else (1,2,3)
+    print('ground textures with a colour',ok,'of',len(ids))
+    hole=np.isin(G,ids[(lut[ids]==(1,2,3)).all(1)])
+    if hole.any():
+        ij=nd.distance_transform_edt(hole,return_distances=False,return_indices=True);G=G[tuple(ij)]
+    col=lut[G];col=np.stack([nd.gaussian_filter(col[...,k],4) for k in range(3)],2)
+    lum=col.mean(2,keepdims=True);sat=(col-lum)*1.15;t=np.clip(lum/255,.35,.95);paper=np.array([228,210,170.]);col=paper*(.55+.52*t)+sat*.62
+    gy,gx=np.gradient(nd.gaussian_filter(H,1),U);gx*=.62;gy*=.62;L=(gx*.55+gy*.75+.8)/np.sqrt(gx**2+gy**2+1);col*=np.clip(.40+.76*L,.55,1.2)[...,None]
+    cliff=np.clip((np.hypot(gx,gy)-.7)/1.1,0,1)[...,None];col=col*(1-cliff*.38)+np.array([92,70,48.])*cliff*.38
+    R=np.clip(nd.gaussian_filter(D['R'],.7)*1.7-.2,0,1)[...,None]*.95;col=col*(1-R)+np.array([250,233,190.])*R
+    edge=nd.gaussian_filter((D['R']>.4).astype('f4'),1.6);edge=np.clip(edge*(1-R[...,0])*1.7,0,.62)[...,None];col=col*(1-edge)+np.array([96,66,34.])*edge
+    im=Image.fromarray(np.clip(col,0,255).astype('u1'));dr=ImageDraw.Draw(im,'RGBA')
+    wm,mm=pickle.load(open(f'out/{m}.obj','rb'));n=0;rng=np.random.default_rng(1);X=lambda q:((32-x0)*128*U-(Z-q[2]))/U;Y=lambda q:((32-y0)*128*U-(Z-q[4]))/U
+    T=[]
+    for q in mm:
+        f=NM.get(q[0],'').split('/')[-1]
+        if 'tree' in f and not any(k in f for k in('stump','log','house','root','branch','fallen','trunk')):T.append((Y(q),X(q),q[8]/1024,f))
+    for y,x,s,f in sorted(T):
+        r=min(4.2,max(1.5,2.1*s));c=(58,84,44) if not any(k in f for k in('dead','burnt','bare','ashen')) else (86,68,50);c=tuple(int(v+rng.integers(-9,10)) for v in c)
+        dr.ellipse((x-r+1,y-r+1.6,x+r+1,y+r+1.6),fill=(40,28,14,70));dr.ellipse((x-r,y-r,x+r,y+r),fill=c+(205,));dr.ellipse((x-r*.7,y-r*.8,x+r*.1,y),fill=tuple(v+30 for v in c)+(150,))
+    col=np.asarray(im).astype('f4')
+    W=D['W'];wet=(W>H+.3)|~has
+    if m==2991:
+        play=nd.distance_transform_edt(~nd.binary_fill_holes(nd.binary_closing(np.pad(o>0,40),iterations=30))[40:-40,40:-40])<14;has&=play;wet|=~play
+    dep=np.where(has,np.clip((W-H)/45,0,1),1.)[...,None];import csv
+    hot=np.isin(D['LT'],[int(r['ID']) for r in csv.DictReader(open('liquid.csv',encoding='utf-8')) if r['SoundBank']=='2'])&wet&has
+    dep=nd.gaussian_filter(dep[...,0],3)[...,None];sea=np.array([143,186,180.])*(1-dep)+np.array([84,136,146.])*dep;sea=np.where(hot[...,None],np.array([206,92,38.]),sea);a=nd.gaussian_filter(wet.astype('f4'),.6)[...,None];col=col*(1-a)+sea*a
+    solid=nd.binary_opening(~wet,iterations=4);stray=~wet&(nd.distance_transform_edt(~solid)>60);wet|=stray;col[stray]=(84,136,146)
+    big=nd.binary_opening(wet,iterations=2);d=nd.distance_transform_edt(wet);shore=nd.gaussian_filter((big^nd.binary_erosion(big)).astype('f4'),.7)[...,None];col=col*(1-shore*.75)+np.array([70,50,30.])*shore*.75
+    far=nd.distance_transform_edt(~nd.binary_dilation(~wet,iterations=1));  # old-map ripple lines along the coast
+    for k,s in((9,.30),(18,.20),(30,.12)):r_=(np.abs(far-k)<.8)&wet;col[r_]=col[r_]*(1-s)+np.array([40,80,90.])*s
+    top=FL[...,0].copy()
+    for k in range(1,FL.shape[2]):v=FL[...,k];top=np.fmax(top,v)
+    bld=np.nan_to_num(top-np.maximum(H,np.where(W>H,W,H)),nan=-99)>1.2;bld=nd.binary_opening(bld,iterations=1)|(bld&(o==4));floor=(o==4)&~bld
+    be=nd.binary_dilation(bld)&~bld;col[bld]=col[bld]*.25+np.array([172,132,88.])*.75;col[be]=col[be]*.35+np.array([66,42,22.])*.65
+    cw=nd.binary_opening(bld&(o>0),iterations=1);col[cw]=col[cw]*.3+np.array([236,208,154.])*.7;we=nd.binary_dilation(cw)&bld&~cw;col[we]=col[we]*.45+np.array([84,54,28.])*.55
+    under=floor;ue=nd.binary_dilation(under)&~under&~bld;col[under]=col[under]*.2+np.array([232,205,150.])*.8;col[ue]=col[ue]*.4+np.array([66,42,22.])*.6
+    im=Image.fromarray(np.clip(col,0,255).astype('u1'));return im,(32-y0)*128*U,(32-x0)*128*U,(~wet)
+def tiles(m):
+    im,X,Y,land=paint(m);l,_=nd.label(nd.binary_dilation(land,iterations=3));sz=np.bincount(l.ravel());land=land&(sz[l]>9000);r=np.where(land.any(1))[0];c=np.where(land.any(0))[0];p=90
+    r0,r1,c0,c1=max(0,r[0]-p),min(land.shape[0],r[-1]+p),max(0,c[0]-p),min(land.shape[1],c[-1]+p);im=im.crop((c0,r0,c1,r1));X-=r0*U;Y-=c0*U;im.save(f'out/map{m}.png');S=512;tot=0;n=0
+    for z in(2,1,0):
+        q=im if z==2 else im.resize((max(1,im.width>>(2-z)),max(1,im.height>>(2-z))),Image.LANCZOS)
+        if z<2:q=q.filter(ImageFilter.UnsharpMask(1,60,2))
+        for a in range(0,q.height,S):
+            for b in range(0,q.width,S):
+                t=Image.new('RGB',(S,S),(84,136,146));t.paste(q.crop((b,a,min(b+S,q.width),min(a+S,q.height))),(0,0))
+                if np.asarray(t).std((0,1)).max()<2.5:continue
+                f=f'{OUT}{m}/{z}';os.makedirs(f,exist_ok=True);f+=f'/{a//S}_{b//S}.webp';t.save(f,quality=62,method=5);tot+=os.path.getsize(f);n+=1
+    i={'x':round(float(X),1),'y':round(float(Y),1),'w':im.width,'h':im.height,'u':round(U,5)};json.dump(i,open(f'out/{m}.idx.json','w'));print(m,i,n,'tiles',tot//1024,'KB')
+if __name__=='__main__':tiles(int(sys.argv[1]))

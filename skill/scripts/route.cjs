@@ -1,5 +1,5 @@
 // Finds the quickest way between two places. Run with --help for the options.
-const fs = require('fs'), path = require('path'), P = require('./engine.cjs');
+const fs = require('fs'), path = require('path'), zlib = require('zlib'), P = require('./engine.cjs'), Ground = require('./paths.cjs');
 const HELP = `node route.cjs "<from>" "<to>" --version V [options]
 node route.cjs --find "<place>" --version V      list places that match a name
 
@@ -12,6 +12,8 @@ node route.cjs --find "<place>" --version V      list places that match a name
   --hearth    "<inn's town>"             only if the hearthstone is ready to use
   --dalaran                              has the Dalaran Hearthstone (retail)
   --prefer    fast | simple | safe       simple = fewer changes; safe = safer roads (old world only)
+  --no-flights                           has no flight paths yet
+  --brief                                leave out the walking directions
   --without   ids                        steps the player can't use, from the [brackets], comma separated
 
 Places: names, nicknames ("org", "brd"), typos, or map coordinates ("Durotar 45, 60").`;
@@ -23,12 +25,15 @@ for (let i = 0; i < args.length; i++) {
   if (!args[i].startsWith('--')) { pos.push(args[i]); continue; }
   const [k, ...eq] = args[i].slice(2).split('=');
   if (k === 'dalaran') o.dalaran = true;
+  else if (k === 'no-flights') o.noTaxi = true;
+  else if (k === 'brief') o.brief = true;
   else if (FLAGS.includes(k)) { o[k] = eq.length ? eq.join('=') : args[++i]; if (o[k] == null) stop(`--${k} needs a value.`); }
   else stop(`No option --${k}. Try --help.`);
 }
 const v = (o.version || '').toLowerCase(), V = Object.hasOwn(P.VERSIONS, v) && P.VERSIONS[v];
 if (!V) stop('Give --version: ' + Object.keys(P.VERSIONS).join(', '));
 const W = new P.World(v, JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', v + '.json'), 'utf8')));
+W.ground = Object.fromEntries((Ground.LANDS[v] || []).map(m => [m, new Ground(zlib.gunzipSync(fs.readFileSync(path.join(__dirname, '..', 'ground', m + '.bin')))).as(v)]));
 const KIND = { c: 'city', z: 'zone', t: 'place', d: 'dungeon or raid', x: 'map coordinates' };
 const show = p => `${p.name} (${KIND[p.k]}, ${W.where(p)})`;
 if (o.find) { const r = W.search(o.find); console.log(r.length ? r.map(show).join('\n') : `Nothing in ${V.name} matches "${o.find}".`); process.exit(); }
@@ -55,8 +60,9 @@ console.log(`${V.name}, level ${level}, ${P.MOUNTS[mount][0]}${cls ? ', ' + cls 
 for (const side of f ? [f] : ['a', 'h']) {
   console.log(`\n=== ${side === 'a' ? 'Alliance' : 'Horde'} ===`);
   if (a.name === b.name && a.m === b.m) { console.log('Already there.'); continue; }
-  const rs = W.plan(a, b, { side, level, mount, cls, pref, dala: !!o.dalaran, hearth, avoid: new Set(avoid) });
+  const rs = W.plan(a, b, { side, level, mount, cls, pref, dala: !!o.dalaran, noTaxi: !!o.noTaxi, hearth, avoid: new Set(avoid) });
   if (!rs.length) { console.log('No way found. It may need a quest, a class teleport, or a step that was ruled out.'); continue; }
+  const main = rs[0]; Ground.refine(W, rs, W.ground, { level, speed: P.MOUNTS[mount][1], pref }); if (rs[0] !== main) main.label = 'another way';
   if (!rs[0].steps.length) { console.log('Already there.'); continue; }
   rs.forEach((r, i) => {
     const wait = r.steps.reduce((t, s) => t + (s.wait || 0), 0);
@@ -65,9 +71,10 @@ for (const side of f ? [f] : ['a', 'h']) {
     r.steps.forEach((s, n) => {
       const [what, more, id] = W.describe(s, r.steps[n + 1], n === r.steps.length - 1, mount);
       console.log(`  ${n + 1}. ${what}, ${P.mins(s.t)}${s.wait ? ` (about ${P.mins(s.wait)} wait)` : ''}${id ? ` [${id}]` : ''}${more ? `\n     ${more}` : ''}${s.d >= 2 ? `\n     WARNING: ${s.d === 3 ? 'very dangerous' : 'risky'} road at level ${level}` : ''}`);
+      if (s.real && !i && !o.brief && s.real.yards > 250) for (const d of s.real.steps) console.log(`     - ${d.text}${d.at ? ` (to ${d.at})` : ''}${d.warn ? ` WARNING: ${d.warn}` : ''}`);
     });
   });
   // The part after # stays in the browser; it is not sent to the site.
-  const q = new URLSearchParams({ v, side, level, mount, from: a.name, to: b.name, pref }); if (cls) q.set('cls', cls);
+  const q = new URLSearchParams({ v, side, level, mount, from: a.name, to: b.name, pref }); if (cls) q.set('cls', cls); if (o.noTaxi) q.set('nofp', '1');
   console.log(`\nMap: https://nerdfreakuser.github.io/wow-tools/#${q}` + (hearth || avoid.length || o.dalaran ? '\n  (the link leaves out the hearthstones and ruled-out steps, so it may show a different route)' : ''));
 }

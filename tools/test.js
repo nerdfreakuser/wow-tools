@@ -1,7 +1,10 @@
 // node tools/test.js : sanity checks on real routes
 const fs=require('fs'),P=require('../engine.js');let bad=0;
-const W={};for(const v in P.VERSIONS)W[v]=new P.World(v,JSON.parse(fs.readFileSync(__dirname+'/../data/'+v+'.json')));
-const run=(v,side,from,to,x={},check)=>{const w=W[v],a=w.search(from)[0],b=w.search(to)[0];const level=x.level||P.VERSIONS[v].max;if(!a||!b){bad++;return console.log('BAD no place',v,from,to)}const o={side,level,mount:P.defaultMount(v,level),pref:'fast',avoid:new Set(),...x};if(typeof o.hearth=='string')o.hearth=w.search(o.hearth)[0];const t=Date.now(),r=w.plan(a,b,o),ms=Date.now()-t;
+const Ground=require('../paths.js'),GR={};for(const m of [0,1,2991])GR[m]=new Ground(require('zlib').gunzipSync(fs.readFileSync(`${__dirname}/../ground/${m}.bin`)));
+const only=process.argv[2]; // node tools/test.js [version]: one version's checks
+
+const W={};for(const v in P.VERSIONS)if(!only||only===v){W[v]=new P.World(v,JSON.parse(fs.readFileSync(__dirname+'/../data/'+v+'.json')));if(Ground.LANDS[v])W[v].ground=Object.fromEntries(Ground.LANDS[v].map(m=>[m,GR[m].as(v)]))}
+const run=(v,side,from,to,x={},check)=>{if(only&&only!==v)return;const w=W[v],a=w.search(from)[0],b=w.search(to)[0];const level=x.level||P.VERSIONS[v].max;if(!a||!b){bad++;return console.log('BAD no place',v,from,to)}const o={side,level,mount:P.defaultMount(v,level),pref:'fast',avoid:new Set(),...x};if(typeof o.hearth=='string')o.hearth=w.search(o.hearth)[0];const t=Date.now(),r=w.plan(a,b,o),ms=Date.now()-t;
  const d=r[0]&&r[0].steps.map(s=>`${s.k}→${s.bn&&s.k!='taxi'?s.bn:w.label(s.to)} ${Math.round(s.t)}s${s.y?' '+Math.round(s.y)+'yd':''}`).join(' | ');
  const ok=r.length&&(!check||check(r[0],w));if(!ok)bad++;console.log(`${ok?'ok ':'BAD'} [${v} ${side}] ${a?.name} (${a&&w.where(a)}) => ${b?.name} (${b&&w.where(b)}) ${r[0]&&(r[0].time/60).toFixed(1)}m alts:${r.slice(1).map(q=>q.label+' '+(q.time/60).toFixed(1)).join(', ')} ${ms}ms\n     ${d}`)};
 module.exports={run,W,P};

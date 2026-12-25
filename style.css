@@ -102,3 +102,19 @@ footer{background:#0d1428;color:#e9dcc0;border-top:4px solid #1c0d05;padding-blo
 .notes p{margin:12px 0 0;max-width:66ch}.small{font-size:15px;color:#b9b0a0}a{color:#ffd977}
 @media(max-width:960px){.versions{grid-template-columns:repeat(3,minmax(0,1fr))}.opts{grid-template-columns:auto 84px minmax(0,1fr)}.result,.foot{grid-template-columns:minmax(0,1fr)}.mapframe{position:relative;top:0}.trip{grid-template-columns:minmax(0,1fr) 48px minmax(0,1fr)}.gold{grid-column:1/-1;margin-top:0}}
 @media(max-width:600px){.versions{grid-template-columns:repeat(2,minmax(0,1fr))}.trip{grid-template-columns:minmax(0,1fr)}.swap{margin:-8px auto -14px}.opts{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.side{grid-column:1/-1}.seg label{flex:1}.sign{width:86%}.desk{margin-inline:0}}
+.real{background:#54888f}
+.map.real svg{height:100%;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.map.real svg:active{cursor:grabbing}
+.map.real svg:focus{touch-action:none;outline:3px solid #ffd977;outline-offset:-3px}
+.zoom{position:absolute;right:8px;bottom:8px;display:flex;gap:6px}
+.zoom button{min-width:44px;height:44px;padding:0 12px;background:#2a1509ee;color:#ffd977;border:2px solid #c48b3a;border-radius:6px;font:700 17px/1 Alegreya,Georgia,serif;cursor:pointer}
+.zoom button:hover{background:#4a2712}
+.ways{margin:4px 0 2px}
+.ways summary{padding:10px 0;font-weight:700;font-size:16px;color:#5a2a10;cursor:pointer}
+.ways ol{margin:0;padding:0;list-style:none;counter-reset:w}
+.ways li{counter-increment:w}
+.step .ways li>button{display:grid;grid-template-columns:28px minmax(0,1fr);gap:0 8px;width:100%;padding:7px 6px;text-align:left;text-decoration:none;font-weight:500;color:var(--ink,#2c1a0c);border-radius:6px}
+.ways li>button::before{content:counter(w);grid-row:span 2;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#2a1509;color:#ffd977;font-weight:800;font-size:15px}
+.ways li>button small{color:var(--ink2);font-size:15px}
+.ways li>button:hover,.ways li>button.on{background:#7d54262e}
+.ways .warn{margin-left:42px}

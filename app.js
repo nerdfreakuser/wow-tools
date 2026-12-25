@@ -2,8 +2,9 @@
 const { VERSIONS, MOUNTS, mountsFor, defaultMount, mins, World } = Planner;
 const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const KEY = 'wow-route-planner', worlds = {};
-const st = { v: 'forever', side: 'a', level: 60, mount: 'g60', cls: '', pref: 'fast', dala: false, from: 'Stormwind City', to: 'Everlook', hearth: '', avoid: [] };
+const st = { v: 'forever', side: 'a', level: 60, mount: 'g60', cls: '', pref: 'fast', dala: false, nofp: false, from: 'Stormwind City', to: 'Everlook', hearth: '', avoid: [] };
 const pick = { from: null, to: null, hearth: null };
+const grounds = {}, live = []; let tiles = null;
 let W = null, routes = [], sel = 0, job = 0;
 const KIND = { c: 'City', z: 'Zone', t: 'Place', d: 'Dungeon or raid', x: 'Map coordinates' };
 const S = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -18,7 +19,7 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catc
 function load() {
   try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch {}
   const q = new URLSearchParams(location.hash.slice(1));
-  if (q.get('to')) { for (const k of ['v', 'side', 'mount', 'cls', 'pref', 'from', 'to']) if (q.has(k)) st[k] = q.get(k); st.avoid = []; st.hearth = ''; st.dala = false; if (q.has('level')) st.level = +q.get('level'); }
+  if (q.get('to')) { for (const k of ['v', 'side', 'mount', 'cls', 'pref', 'from', 'to']) if (q.has(k)) st[k] = q.get(k); st.avoid = []; st.hearth = ''; st.dala = false; st.nofp = q.get('nofp') === '1'; if (q.has('level')) st.level = +q.get('level'); }
   if (!VERSIONS[st.v]) st.v = 'forever'; if (!'ah'.includes(st.side) || !st.side) st.side = 'a'; if (!Array.isArray(st.avoid)) st.avoid = [];
   st.level = Math.max(1, Math.min(VERSIONS[st.v].max, Math.round(st.level) || VERSIONS[st.v].max));
   if (!mountsFor(st.v, st.level).includes(st.mount)) st.mount = defaultMount(st.v, st.level);
@@ -27,13 +28,20 @@ async function world(v) {
   if (!worlds[v]) worlds[v] = fetch(`data/${v}.json`).then(r => { if (!r.ok) throw Error(r.status); return r.json(); }).then(d => new World(v, d)).catch(e => { delete worlds[v]; throw e; });
   return worlds[v];
 }
+const unzip = async r => new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+// real ground for the walking parts; without it the planner still works, with plain maps and estimates
+async function ground(ms) {
+  tiles ??= await fetch('maps/index.json?v=1').then(r => r.ok ? r.json() : null).catch(() => null);
+  await Promise.all(ms.map(async m => { try { grounds[m] ??= fetch(`ground/${m}.bin?v=1`).then(r => { if (!r.ok) throw 0; return unzip(r); }).then(b => new Ground(b)); grounds[m] = await grounds[m]; } catch { delete grounds[m]; } }));
+}
+const hasTiles = m => tiles && tiles[m] && (Ground.LANDS[st.v] || []).includes(m);
 function controls() {
   $('versions').querySelectorAll('input').forEach(i => i.checked = i.value === st.v);
   $('side-' + st.side).checked = true; $('level').value = st.level; $('level').max = VERSIONS[st.v].max;
   $('mount').innerHTML = mountsFor(st.v, st.level).map(k => `<option value="${k}">${MOUNTS[k][0]}</option>`).join(''); $('mount').value = st.mount;
   const dk = $('cls').querySelector('[value=dk]'); dk.hidden = dk.disabled = ['forever', 'era', 'tbc'].includes(st.v); if (dk.disabled && st.cls === 'dk') st.cls = '';
   $('cls').value = st.cls; $('pref').value = st.pref; $('pref').querySelector('[value=safe]').disabled = !VERSIONS[st.v].classic; if (!VERSIONS[st.v].classic && st.pref === 'safe') { st.pref = 'fast'; $('pref').value = 'fast'; }
-  $('dala-row').hidden = st.v !== 'retail'; $('dala').checked = st.dala;
+  $('dala-row').hidden = st.v !== 'retail'; $('dala').checked = st.dala; $('nofp').checked = !!st.nofp;
   for (const k of ['from', 'to', 'hearth']) if (document.activeElement !== $(k)) $(k).value = st[k];
 }
 function resolve(k) {
@@ -50,12 +58,22 @@ async function run() {
   for (const [k, p] of [['from', a], ['to', b]]) { const f = $(k).parentElement, miss = !p && st[k]; f.classList.toggle('bad', !!miss); $(k + '-where').textContent = p ? KIND[p.k] + ', ' + W.where(p) : miss ? 'No place by that name in ' + VERSIONS[st.v].name : ''; }
   controls(); save(); chips(); routes = []; sel = 0;
   if (!a || !b) { $('tabs').innerHTML = $('maps').innerHTML = ''; const m = !a && st.from ? ['from', a] : !b && st.to ? ['to', b] : null; $('log').innerHTML = m ? `<h2 class="sum">Can’t find “${esc(st[m[0]])}”</h2><p>${VERSIONS[st.v].name} has no place with that name. Try the zone instead, or pick another version.</p>` : '<h2 class="sum">Where to?</h2><p>Fill in both places to see the route.</p>'; drawMaps(null, a, b); return; }
-  const o = { side: st.side, level: st.level, mount: st.mount, cls: st.cls, pref: st.pref, dala: st.dala, hearth: h, avoid: new Set(st.avoid.filter(x => x.v === st.v).map(x => x.id)) };
-  routes = W.plan(a, b, o); routes.a = a; routes.b = b; show();
+  const o = { side: st.side, level: st.level, mount: st.mount, cls: st.cls, pref: st.pref, dala: st.dala, noTaxi: !!st.nofp, hearth: h, avoid: new Set(st.avoid.filter(x => x.v === st.v).map(x => x.id)) };
+  await ground(Ground.LANDS[st.v] || []); if (my !== job) return;
+  const gr = W.ground = Object.fromEntries((Ground.LANDS[st.v] || []).filter(m => grounds[m]).map(m => [m, grounds[m].as(st.v)])), rs = W.plan(a, b, o);
+  const main = rs[0]; Ground.refine(W, rs, gr, { level: st.level, speed: (MOUNTS[st.mount] || MOUNTS.foot)[1], pref: st.pref });
+  if (main && rs[0] !== main) { main.label = 'Another way'; }
+  routes = rs; routes.a = a; routes.b = b; show();
 }
 function chips() {
   const l = st.avoid.filter(x => x.v === st.v); $('avoid').hidden = !l.length;
   $('avoid').innerHTML = l.length ? 'Not using: ' + l.map(x => `<button type="button" data-un="${esc(x.id)}" aria-label="Use ${esc(x.name)} again">${esc(x.name)} ✕</button>`).join('') : '';
+}
+function ways(s, i) {
+  if (!s.real) return '';
+  const l = s.real.steps, y = Math.round(s.real.yards / 10) * 10;
+  return `<p>${y.toLocaleString('en')} yards${s.real.swim > 40 ? `, ${Math.round(s.real.swim / 10) * 10} of them swimming` : ''}. <button type="button" data-look="${i}">Show on map</button></p>` +
+    (l.length > 1 || y > 250 ? `<details class="ways"${l.length <= 8 ? ' open' : ''}><summary>Directions, ${l.length} ${l.length === 1 ? 'part' : 'parts'}</summary><ol>${l.map((d, k) => `<li><button type="button" data-look="${i}" data-leg="${k}"><span>${esc(d.text)}</span>${d.at ? `<small>to ${esc(d.at)}</small>` : ''}</button>${d.warn ? `<p class="warn">${esc(d.warn)}</p>` : ''}</li>`).join('')}</ol></details>` : '');
 }
 function show() {
   const { a, b } = routes, r = routes[sel];
@@ -67,7 +85,7 @@ function show() {
   $('log').innerHTML = `<h2 class="sum">${esc(a.name)} to ${esc(b.name)}</h2><p class="sub">About ${mins(r.time)}${wait > 45 ? `, including ${mins(wait)} of average waiting` : ''}</p>` +
     (r.brave || W.hostile(b, st.side) ? `<p class="warn">Enemy territory. Guards will attack you${r.brave ? ', and there is no friendly way in' : ''}.</p>` : '') +
     `<div class="bar" aria-hidden="true">${r.steps.map(s => `<i style="flex:${Math.max(1, s.t)};background:${T[s.k][0]}"></i>`).join('')}</div><ol>` +
-    r.steps.map((s, i) => `<li class="step"><span class="ico" style="background:${T[s.k][0]}">${T[s.k][1]}</span><div><h3>${esc(ts[i][0])}</h3>${ts[i][1] ? `<p>${esc(ts[i][1])}</p>` : ''}${s.d >= 2 ? `<p class="warn">${s.d === 3 ? 'Very dangerous' : 'Risky'} road at level ${st.level}</p>` : ''}${s.wait ? `<p>About ${mins(s.wait)} wait, ${mins(s.t - s.wait)} ride</p>` : ''}${ts[i][2] ? `<button type="button" data-no="${i}">I don’t have this</button>` : ''}</div><time>${mins(s.t)}</time></li>`).join('') +
+    r.steps.map((s, i) => `<li class="step"><span class="ico" style="background:${T[s.k][0]}">${T[s.k][1]}</span><div><h3>${esc(ts[i][0])}</h3>${ts[i][1] ? `<p>${esc(ts[i][1])}</p>` : ''}${ways(s, i)}${s.d >= 2 ? `<p class="warn">${s.d === 3 ? 'Very dangerous' : 'Risky'} road at level ${st.level}</p>` : ''}${s.wait ? `<p>About ${mins(s.wait)} wait, ${mins(s.t - s.wait)} ride</p>` : ''}${ts[i][2] ? `<button type="button" data-no="${i}">I don’t have this</button>` : ''}</div><time>${mins(s.t)}</time></li>`).join('') +
     `</ol><p class="arrive">${r.steps[r.steps.length - 1].to.kind === 'g' ? 'Arrive at ' + esc(b.name) : 'You’re in ' + esc(b.name)}</p><div class="tools"><button type="button" id="share">Copy link to this route</button><button type="button" id="steps">Copy the steps</button></div>`;
   routes.ts = ts; drawMaps(r, a, b);
 }
@@ -75,12 +93,13 @@ function show() {
 function drawMaps(r, a, b) {
   const segs = {}, order = [], add = (m, k) => { if (!segs[k]) { segs[k] = { m, pts: [], lines: [], k }; order.push(k); } return segs[k]; };
   const key = p => W.region(p.m, p.x, p.y);
-  if (r) for (const s of r.steps) { let prev = null; s.path.forEach(p => { const g = add(p.m, key(p)); g.pts.push(p); if (prev && key(prev) === key(p) && s.k !== 'tele') g.lines.push([prev, p, s.k]); prev = p; }); }
+  if (r) for (const s of r.steps) { let prev = null; s.path.forEach(p => { const g = add(p.m, key(p)); g.pts.push(p); if (prev && key(prev) === key(p) && s.k !== 'tele') g.lines.push([prev, p, s.k, s]); prev = p; }); }
   else for (const p of [a, b]) if (p) add(p.m, key(p)).pts.push(p);
   const last = order.length - 1; const seen = new Set();
   const span = g => { const X = g.pts.map(p => p.x), Y = g.pts.map(p => p.y); return Math.max(Math.max(...X) - Math.min(...X), Math.max(...Y) - Math.min(...Y)); };
   let list = order.map(k => segs[k]); if (list.length > 2) list = list.filter((g, i) => i === 0 || i === last || span(g) > 700).slice(0, 5);
-  $('maps').innerHTML = list.map(g => map(g, a, b, r, list.length)).join('');
+  live.length = 0; $('maps').innerHTML = list.map((g, i) => hasTiles(g.m) ? `<div class="map real" data-n="${i}" style="aspect-ratio:600/${list.length > 2 ? 330 : list.length > 1 ? 400 : 620}"></div>` : map(g, a, b, r, list.length)).join('');
+  list.forEach((g, i) => { if (hasTiles(g.m)) live.push(new RealMap($('maps').querySelector(`[data-n="${i}"]`), tiles[g.m], g, { W, a, b, r, side: st.side, esc })); });
 }
 function map(g, a, b, r, n) {
   const w = 600, h = n > 2 ? 270 : n > 1 ? 340 : 560;
@@ -128,6 +147,7 @@ $('versions').addEventListener('change', e => { const old = VERSIONS[st.v].max, 
 document.querySelectorAll('[name=side]').forEach(i => i.addEventListener('change', () => { st.side = i.value; run(); }));
 $('level').addEventListener('change', e => { st.level = Math.max(1, Math.min(VERSIONS[st.v].max, Math.round(+e.target.value) || 1)); e.target.value = st.level; st.mount = defaultMount(st.v, st.level); run(); });
 for (const k of ['mount', 'cls', 'pref']) $(k).addEventListener('change', e => { st[k] = e.target.value; run(); });
+$('nofp').addEventListener('change', e => { st.nofp = e.target.checked; run(); });
 $('dala').addEventListener('change', e => { st.dala = e.target.checked; run(); });
 $('swap').addEventListener('click', () => { [st.from, st.to] = [st.to, st.from]; [pick.from, pick.to] = [pick.to, pick.from]; run(); });
 $('form').addEventListener('submit', e => { e.preventDefault(); run().then(() => { if (innerWidth < 960) $('result').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); }); });
@@ -135,11 +155,16 @@ $('form').addEventListener('submit', e => { e.preventDefault(); run().then(() =>
 const copy = async (b, t) => { const old = b.textContent; try { await navigator.clipboard.writeText(t); b.textContent = 'Copied'; } catch { b.textContent = 'Copying was blocked'; } setTimeout(() => b.textContent = old, 1600); };
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.look) {
+    const s = routes[sel].steps[b.dataset.look], M = live.find(q => q.g.m === s.from.m && q.g.k === key2(s.from)) || live.find(q => q.g.m === s.from.m); if (!M) return;
+    document.querySelectorAll('.ways .on').forEach(q => q.classList.remove('on')); if (b.dataset.leg) b.classList.add('on');
+    M.look(s, b.dataset.leg); if (innerWidth < 960) M.el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+  }
   if (b.dataset.tab) { sel = +b.dataset.tab; show(); $('tabs').children[sel]?.focus(); }
   if (b.dataset.no) { const x = routes.ts[b.dataset.no]; st.avoid.push({ v: st.v, id: x[2], name: x[3] }); run(); }
   if (b.dataset.un) { st.avoid = st.avoid.filter(x => !(x.v === st.v && x.id === b.dataset.un)); run(); }
-  if (b.id === 'share') { const q = new URLSearchParams({ v: st.v, side: st.side, level: st.level, mount: st.mount, from: st.from, to: st.to, pref: st.pref }); if (st.cls) q.set('cls', st.cls); copy(b, location.href.split('#')[0] + '#' + q); }
-  if (b.id === 'steps') copy(b, `${routes.a.name} to ${routes.b.name}, about ${mins(routes[sel].time)}\n` + routes[sel].steps.map((s, i) => `${i + 1}. ${routes.ts[i][0]} (${mins(s.t)})`).join('\n'));
+  if (b.id === 'share') { const q = new URLSearchParams({ v: st.v, side: st.side, level: st.level, mount: st.mount, from: st.from, to: st.to, pref: st.pref }); if (st.cls) q.set('cls', st.cls); if (st.nofp) q.set('nofp', '1'); copy(b, location.href.split('#')[0] + '#' + q); }
+  if (b.id === 'steps') copy(b, `${routes.a.name} to ${routes.b.name}, about ${mins(routes[sel].time)}\n` + routes[sel].steps.map((s, i) => `${i + 1}. ${routes.ts[i][0]} (${mins(s.t)})` + (s.real && s.real.steps.length > 1 ? s.real.steps.map(d => `\n   - ${d.text}${d.at ? ` (${d.at})` : ''}`).join('') : '')).join('\n'));
 });
 addEventListener('hashchange', () => { if (location.hash.length > 3) { pick.from = pick.to = pick.hearth = null; load(); run(); } });
 load(); controls(); run();

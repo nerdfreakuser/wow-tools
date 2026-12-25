@@ -11,7 +11,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23321a0b' stroke='%23e9b949' stroke-width='2'/%3E%3Cpath d='M16 4l4 12-4 12-4-12z' fill='%23ffd66b'/%3E%3Cpath d='M16 16l4 0-4 12-4-12z' fill='%23a52a18'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,500;0,700;0,800;1,500&family=Metamorphous&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <script src="nav.js"></script>
@@ -38,6 +38,7 @@
       <div class="field"><label for="cls">Class</label><select id="cls"><option value="">Any other class</option><option value="mage">Mage</option><option value="druid">Druid</option><option value="shaman">Shaman</option><option value="dk">Death Knight</option></select></div>
       <div class="field"><label for="hearth">Hearthstone set to</label><input id="hearth" type="text" role="combobox" aria-expanded="false" aria-controls="hearth-list" aria-autocomplete="list" placeholder="If it’s ready to use" spellcheck="false"><ul id="hearth-list" role="listbox" hidden></ul></div>
       <div class="field"><label for="pref">Prefer</label><select id="pref"><option value="fast">Fastest</option><option value="simple">Fewest changes</option><option value="safe">Safest roads</option></select></div>
+      <label class="check"><input type="checkbox" id="nofp"><span>No flight paths yet</span></label>
       <label class="check" id="dala-row" hidden><input type="checkbox" id="dala"><span>Dalaran Hearthstone is ready</span></label>
     </div>
     <div id="avoid" class="avoid" hidden></div>
@@ -57,13 +58,15 @@
     <div class="notes">
       <h2>How it picks a route</h2>
       <p>It compares every flight path, boat, zeppelin, portal, tram and road your character can use, then adds up riding time, average waiting time and loading screens. Flight lengths, docks and town positions come from each version’s own game files.</p>
-      <p>Times are estimates. Boats and zeppelins use the average wait, so catching one at the dock saves a few minutes. It assumes you know every flight path; press “I don’t have this” on any step to go another way.</p>
-      <p>Roads in the Classic versions follow a real walking map of the old continents. Outside them, and in Retail, riding is measured in a straight line with some slack added. Some Retail portals need a quest first.</p>
-      <p class="small">Game data from <a href="https://wago.tools">wago.tools</a>. Walking map from <a href="https://foreverdb.net">ForeverDB.net</a>, GPL-3.0. <a href="https://github.com/nerdfreakuser/wow-tools">Source code</a>, GPL-3.0. A fan project, not made or endorsed by Blizzard Entertainment. World of Warcraft is a trademark of Blizzard Entertainment, Inc. Artwork is AI-generated.</p>
+      <p>Times are estimates. Boats and zeppelins use the average wait, so catching one at the dock saves a few minutes. It assumes you know every flight path. Tick “No flight paths yet” if you don’t, or press “I don’t have this” on a step to go another way.</p>
+      <p>On the Eastern Kingdoms, Kalimdor and Zephras Isle, walking paths and maps are worked out from the shape of the land: hills, water, roads, bridges and tunnels. That covers Forever, Classic Era, Burning Crusade and Wrath. Creatures aren’t on the map, so watch the level warnings. Elsewhere, and in Mists and Retail, riding is measured in a straight line with some slack added. Some Retail portals need a quest first.</p>
+      <p class="small">Game data from <a href="https://wago.tools">wago.tools</a>. Walking map from <a href="https://foreverdb.net">ForeverDB.net</a>, GPL-3.0. Maps are our own drawings, made from the game’s terrain. <a href="https://github.com/nerdfreakuser/wow-tools">Source code</a>, GPL-3.0. A fan project, not made or endorsed by Blizzard Entertainment. World of Warcraft is a trademark of Blizzard Entertainment, Inc. Artwork is AI-generated.</p>
     </div>
   </div>
 </footer>
-<script src="engine.js?v=2"></script>
-<script src="app.js?v=2"></script>
+<script src="engine.js?v=3"></script>
+<script src="paths.js?v=1"></script>
+<script src="map.js?v=1"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>

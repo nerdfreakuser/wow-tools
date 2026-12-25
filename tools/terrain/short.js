@@ -1,0 +1,8 @@
+// links whose real path is suspiciously shorter than the known walking distance
+const {execSync}=require('child_process'),fs=require('fs'),z=require('zlib'),R=__dirname+'/../../',Ground=require(R+'paths.js');const dir=process.argv[2]||R+'ground/';
+const G={};for(const m of [0,1])if(fs.existsSync(dir+m+'.bin'))G[m]=new Ground(z.gunzipSync(fs.readFileSync(dir+m+'.bin')));
+const d=JSON.parse(execSync('git show HEAD:data/forever.json',{cwd:R,maxBuffer:1e9}));const F={},S=[],L=[],N=[];let n=0;const r=[];
+for(const [a,b,y] of d.walk){const p=d.pts[a],q=d.pts[b],g=G[p[2]];if(!g||y<700)continue;n++;const t=g.path([[p[3],p[4]],[q[3],q[4]]]);if(!t){N.push(p[0]+'>'+q[0]);(F[p[2]]??=[]).push([[p[3],p[4]],[q[3],q[4]],p[0]+'>'+q[0]]);continue}const e=(t.yards+t.swim*.5+t.off)/y;r.push(e);const s=`${p[0]}(${p[3]|0},${p[4]|0})>${q[0]}(${q[3]|0},${q[4]|0}) ${y}→${t.yards|0}${t.swim>99?' swim '+(t.swim|0):''}`;if(e<.7)S.push([e,s]);if(e>1.3){L.push([e,s]);(F[p[2]]??=[]).push([[p[3],p[4]],[q[3],q[4]],p[0]+'>'+q[0]])}}
+r.sort((a,b)=>a-b);S.sort((a,b)=>a[0]-b[0]);L.sort((a,b)=>b[0]-a[0]);console.log(dir,n,'median',r[n>>1]?.toFixed(3),'none',N.length,'| too short',S.length,'| too long',L.length);if(process.argv[3]){console.log(S.slice(0,45).map(x=>x[0].toFixed(2)+' '+x[1]).join('\n'));console.log('LONG',L.slice(0,25).map(x=>x[0].toFixed(2)+' '+x[1]).join('\n'))}
+
+if(process.argv[4])fs.writeFileSync('out/long.json',JSON.stringify(F));if(process.argv[3])console.log('NONE',N.join('; '))

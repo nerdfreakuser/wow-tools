@@ -1,6 +1,6 @@
 ---
 name: wow-tools
-description: Plans the quickest route between any two places in World of Warcraft (Retail, WoW Forever, Classic Era, Hardcore, Season of Discovery, Burning Crusade, Wrath and Mists Classic) with real flight paths, boats, zeppelins, portals and travel times, and gives Herbalism levelling advice for WoW Forever. Use this whenever someone asks how to get somewhere in WoW, the fastest way to a zone, city, dungeon or raid, which boat, zeppelin, portal or flight path to take, how long a trip takes, or where to pick herbs, level Herbalism or find a Herbalism trainer in Forever, even if they only use nicknames like "org to bb" or never say "route". Don't answer WoW travel questions from memory, because the travel network differs between versions.
+description: Plans the quickest route between any two places in World of Warcraft (Retail, WoW Forever, Classic Era, Hardcore, Season of Discovery, Burning Crusade, Wrath and Mists Classic) with real flight paths, boats, zeppelins, portals and travel times, and gives Herbalism levelling advice for WoW Forever. Use this whenever someone asks how to get somewhere in WoW, the fastest way to a zone, city, dungeon or raid, which boat, zeppelin, portal or flight path to take, how to run somewhere without a flight path, how long a trip takes, or where to pick herbs, level Herbalism or find a Herbalism trainer in Forever, even if they only use nicknames like "org to bb" or never say "route". Don't answer WoW travel questions from memory, because the travel network differs between versions.
 license: GPL-3.0. See LICENSE.
 compatibility: Needs Node.js to run the bundled scripts. No internet access or packages needed.
 ---
@@ -19,10 +19,12 @@ node scripts/route.cjs "org" "booty bay" --version forever --faction horde --lev
 
 **Version** is required: `forever`, `retail`, `era` (also Hardcore and Season of Discovery), `tbc`, `wrath` or `mop`. Take it from the conversation. "Classic" alone is ambiguous, and Forever is a separate game from Classic Era. If nothing points to a version, ask, since the answer changes with it.
 
-**Everything else is optional.** Pass what the player mentioned (`--faction`, `--level`, `--mount`, `--class`, `--hearth`, `--dalaran`, `--prefer`), and don't quiz them for the rest. Without a faction the script works out both. Without a level it assumes the cap, so say that you did. `--help` lists every value.
+**Everything else is optional.** Pass what the player mentioned (`--faction`, `--level`, `--mount`, `--class`, `--hearth`, `--dalaran`, `--prefer`, `--no-flights`), and don't quiz them for the rest. Without a faction the script works out both. Without a level it assumes the cap, so say that you did. `--help` lists every value.
 
 - Check the "read as" lines. Names repeat across the world and typos are guessed at. If the script picked the wrong place, use `--find "name"` to list matches, then use a fuller name.
 - Bracketed ids such as `[f12]` mark steps a player might not have. If they say "I don't have that flight path", run it again with `--without f12`, adding to any ids already ruled out.
+- If they have no flight paths, or say they have to run or walk there, use `--no-flights`.
+- Lines starting with `-` under a step are walking directions worked out from the real terrain, with map coordinates to check on the way. Include them when the player is new to the area, has no flight path, or asks how to get there on foot. Otherwise `--brief` leaves them out. They exist for the Eastern Kingdoms, Kalimdor and Zephras Isle in Forever, Era, Burning Crusade and Wrath.
 - Only pass `--hearth` when the hearthstone is off cooldown.
 
 ## Herbalism in WoW Forever: `scripts/herbs.cjs`

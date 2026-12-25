@@ -78,6 +78,12 @@ function ways(s, i) {
   return `<p>${y.toLocaleString('en')} yards${s.real.swim > 40 ? `, ${Math.round(s.real.swim / 10) * 10} of them swimming` : ''}. <button type="button" data-look="${i}">Show on map</button></p>` +
     (l.length > 1 || y > 250 ? `<details class="ways"${l.length <= 8 ? ' open' : ''}><summary>Directions, ${l.length} ${l.length === 1 ? 'part' : 'parts'}</summary><ol>${l.map((d, k) => `<li><button type="button" data-look="${i}" data-leg="${k}"><span>${esc(d.text)}</span>${d.at ? `<small>to ${esc(d.at)}</small>` : ''}</button>${d.warn ? `<p class="warn">${esc(d.warn)}</p>` : ''}</li>`).join('')}</ol></details>` : '');
 }
+// the buttons that take the route into the game
+function ingame(r, ts) {
+  const ours = st.v === 'forever', way = Journey.forTomTom(W, r, ts); if (!ours && !way) return '';
+  return `<div class="ingame"><h3>Follow it in the game</h3><div>${ours ? '<button type="button" class="gold" id="forwow">Copy for WoW</button>' : ''}${way ? '<button type="button" class="gold plain" id="fortt">Copy for TomTom</button>' : ''}</div>` +
+    `<p>${ours ? 'Paste it into our free <a href="addon.html">Route Planner addon</a> and follow the arrow, turn by turn.' + (way ? ' Or type <code>/ttpaste</code> in TomTom and paste it there.' : '') : 'With the TomTom addon, type <code>/ttpaste</code> in the game, paste, and press Paste.'}</p></div>`;
+}
 function show() {
   const { a, b } = routes, r = routes[sel];
   $('tabs').innerHTML = routes.length > 1 ? routes.map((q, i) => `<button type="button" data-tab="${i}" aria-pressed="${i === sel}"><b>${mins(q.time)}</b>${i ? q.label : { fast: 'Fastest', simple: 'Fewest changes', safe: 'Safest roads' }[st.pref]}</button>`).join('') : '';
@@ -87,7 +93,7 @@ function show() {
   const wait = r.steps.reduce((t, s) => t + (s.wait || 0), 0);
   $('log').innerHTML = `<h2 class="sum">${esc(a.name)} to ${esc(b.name)}</h2><p class="sub">About ${mins(r.time)}${wait > 45 ? `, including ${mins(wait)} of average waiting` : ''}</p>` +
     (r.brave || W.hostile(b, st.side) ? `<p class="warn">Enemy territory. Guards will attack you${r.brave ? ', and there is no friendly way in' : ''}.</p>` : '') +
-    `<div class="bar" aria-hidden="true">${r.steps.map(s => `<i style="flex:${Math.max(1, s.t)};background:${T[s.k][0]}"></i>`).join('')}</div><ol>` +
+    `<div class="bar" aria-hidden="true">${r.steps.map(s => `<i style="flex:${Math.max(1, s.t)};background:${T[s.k][0]}"></i>`).join('')}</div>` + ingame(r, ts) + '<ol>' +
     r.steps.map((s, i) => `<li class="step"><span class="ico" style="background:${T[s.k][0]}">${T[s.k][1]}</span><div><h3>${esc(ts[i][0])}</h3>${ts[i][1] ? `<p>${esc(ts[i][1])}</p>` : ''}${ways(s, i)}${s.d >= 2 ? `<p class="warn">${s.d === 3 ? 'Very dangerous' : 'Risky'} road at level ${st.level}</p>` : ''}${s.wait ? `<p>About ${mins(s.wait)} wait, ${mins(s.t - s.wait)} ride</p>` : ''}${ts[i][2] ? `<button type="button" data-no="${i}">I don’t have this</button>` : ''}</div><time>${mins(s.t)}</time></li>`).join('') +
     `</ol><p class="arrive">${r.steps[r.steps.length - 1].to.kind === 'g' ? 'Arrive at ' + esc(b.name) : 'You’re in ' + esc(b.name)}</p><div class="tools"><button type="button" id="share">Copy link to this route</button><button type="button" id="steps">Copy the steps</button></div>`;
   routes.ts = ts; drawMaps(r, a, b);
@@ -167,6 +173,8 @@ document.addEventListener('click', e => {
   if (b.dataset.tab) { sel = +b.dataset.tab; show(); $('tabs').children[sel]?.focus(); }
   if (b.dataset.no) { const x = routes.ts[b.dataset.no]; st.avoid.push({ v: st.v, id: x[2], name: x[3] }); run(); }
   if (b.dataset.un) { st.avoid = st.avoid.filter(x => !(x.v === st.v && x.id === b.dataset.un)); run(); }
+  if (b.id === 'forwow') copy(b, Journey.forAddon(W, routes[sel], routes.ts, { from: routes.a.name, to: routes.b.name, side: st.side }));
+  if (b.id === 'fortt') copy(b, Journey.forTomTom(W, routes[sel], routes.ts));
   if (b.id === 'share') { const q = new URLSearchParams({ v: st.v, side: st.side, level: st.level, mount: st.mount, from: st.from, to: st.to, pref: st.pref }); if (st.cls) q.set('cls', st.cls); if (st.nofp) q.set('nofp', '1'); copy(b, location.href.split('#')[0] + '#' + q); }
   if (b.id === 'steps') copy(b, `${routes.a.name} to ${routes.b.name}, about ${mins(routes[sel].time)}\n` + routes[sel].steps.map((s, i) => `${i + 1}. ${routes.ts[i][0]} (${mins(s.t)})` + (s.real && s.real.steps.length > 1 ? s.real.steps.map(d => `\n   - ${d.text}${d.at ? ` (${d.at})` : ''}`).join('') : '')).join('\n'));
 });

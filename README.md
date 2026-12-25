@@ -15,6 +15,7 @@ A small static site: a route planner for every version of World of Warcraft, and
 - `engine.js`: place search and route finding
 - `paths.js`: real walking paths over the terrain, and the directions written from them
 - `map.js`: the zoomable map
+- `journey.js`: turns a route into text for the in-game addon or TomTom
 - `maps/`, `ground/`: map pictures and walking grids for every land, made by `tools/terrain/`
 - `data/*.json`: travel network for each version, made by `tools/build.js`
 - `herbs.html`: made by `tools/make-herbs.js` from the original guide
@@ -39,6 +40,16 @@ Needs Python with numpy, scipy, numba and Pillow. In a working folder put a fold
 `LANDS` in `engine.js` says which lands each version uses.
 
 The other versions use the same land with the parts only Forever has closed off (`NEW` in `paths.js`).
+
+## In-game addon
+
+`addon.html` offers `downloads/WoWRoutePlanner.zip`, a WoW Forever addon that follows a route pasted from the site. Its source is `addon/WoWRoutePlanner/`. The pasted line is written by `journey.js` and read by `Core/Journey.lua`, so change both together. To test and rebuild (needs LuaJIT):
+
+    node tools/addon-routes.js routes.txt 160 0/4
+    luajit tools/test-addon.lua routes.txt
+    python tools/make-addon.py
+
+`0/4` is the first of four parts, which can run at the same time.
 
 ## Claude skill
 

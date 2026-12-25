@@ -1,0 +1,20 @@
+## Interface: 16001
+## Title: |cffffd166Route Planner|r
+## Notes: Paste a route from the Route Planner website and follow the arrow, turn by turn. Type /route to start.
+## Version: 1.0.0
+## X-Website: https://nerdfreakuser.github.io/wow-tools/
+## X-License: GPL-3.0
+## IconTexture: Interface\AddOns\WoWRoutePlanner\Media\icon
+## AddonCompartmentFunc: WoWRoutePlanner_OnAddonCompartmentClick
+## OptionalDeps: TomTom
+## SavedVariables: WoWRoutePlannerDB
+## SavedVariablesPerCharacter: WoWRoutePlannerCharDB
+
+Core\Init.lua
+Core\Journey.lua
+Core\Guide.lua
+UI\Map.lua
+UI\Panel.lua
+UI\Import.lua
+UI\Menu.lua
+Core\Boot.lua

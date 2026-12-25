@@ -3,6 +3,7 @@
 const TABS = [
   { page: 'index.html', name: 'Route planner' },
   { page: 'herbs.html', name: 'Herb guide' },
+  { page: 'addon.html', name: 'In-game addon' },
   { page: 'skill.html', name: 'Claude skill' }
 ];
 {

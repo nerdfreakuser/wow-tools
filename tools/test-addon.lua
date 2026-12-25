@@ -1,0 +1,207 @@
+-- luajit tools/test-addon.lua <routes.txt from addon-routes.js>
+-- Loads the addon into a pretend game and walks every route by following only the arrow.
+local ROOT = arg[0]:match("^(.*[\\/])") .. "../addon/WoWRoutePlanner/"
+W = { n = 0, w = 0, land = 0, facing = 0, timers = {}, chat = {}, time = 0, sounds = 0, map = 1 }
+
+-- Widgets: only real method names work
+local NOOP, real, Widget, frames = {}, {}, {}, {}
+for name in ([[SetSize SetWidth SetPoint SetAllPoints ClearAllPoints SetFrameStrata SetFrameLevel SetClampedToScreen SetMovable EnableMouse
+  RegisterForDrag StartMoving StopMovingOrSizing SetColorTexture SetTexture SetVertexColor SetAlpha SetFont SetTextColor SetJustifyH
+  SetShadowOffset SetWordWrap SetOwner SetSpacing SetScale SetDrawLayer SetMultiLine SetAutoFocus SetMaxLetters SetScrollChild SetFocus]]):gmatch("%S+") do NOOP[name] = true end
+local function new(kind) return setmetatable({ kind = kind, shown = true, scripts = {} }, Widget) end
+function real.CreateTexture() return new("Texture") end
+function real.CreateFontString() return new("FontString") end
+function real.Show(s) s.shown = true end
+function real.Hide(s) s.shown = false end
+function real.SetShown(s, v) assert(type(v) == "boolean"); s.shown = v end
+function real.IsShown(s) return s.shown end
+function real.SetText(s, t) assert(type(t) == "string", "SetText needs a string"); s.text = t; if s.scripts.OnTextChanged then s.scripts.OnTextChanged(s) end end
+function real.GetText(s) return s.text end
+function real.SetRotation(s, r) assert(r == r and type(r) == "number"); s.rotation = r end
+function real.SetHeight(s, h) assert(h > 0); s.height = h end
+function real.SetScript(s, n, f) s.scripts[n] = f end
+function real.GetPoint() return "CENTER", nil, "CENTER", 1, 2 end
+function real.RegisterEvent(s, e) s.events = s.events or {}; s.events[e] = true end
+function real.GetSize() return 1002, 668 end
+function real.GetStringHeight(s) return 14 * math.max(1, math.ceil(#(s.text or "") / 40)) end
+Widget.__index = function(_, k)
+    if real[k] then return real[k] end
+    if NOOP[k] then return function(self) assert(self, "called without self") end end
+    if type(k) == "string" and k:match("^[A-Z]") then error("unknown widget method " .. k, 2) end
+end
+UIParent, GameTooltip = new("Frame"), new("GameTooltip")
+GameTooltip_Hide, STANDARD_TEXT_FONT, SlashCmdList, UISpecialFrames = function() end, "font", {}, {}
+function CreateFrame(kind, name) local f = new(kind); frames[#frames + 1] = f; if name then _G[name] = f end; return f end
+DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) W.chat[#W.chat + 1] = m end }
+C_Timer = { After = function(_, fn) W.timers[#W.timers + 1] = fn end }
+local function timers() local t = W.timers; W.timers = {}; for _, f in ipairs(t) do f() end end
+local function fire(event) for _, f in ipairs(frames) do if f.events and f.events[event] then f.scripts.OnEvent(f, event) end end end
+function GetTime() return W.time end
+function UnitPosition() if W.inside then return end return W.n, W.w, 0, W.land end
+function GetPlayerFacing() if W.inside then return end return W.facing end
+function UnitOnTaxi() return W.taxi or false end
+function IsInInstance() return W.inside or false end
+function UnitFactionGroup() return "Alliance" end
+function InCombatLockdown() return false end
+function PlaySound(id) assert(type(id) == "number"); W.sounds = W.sounds + 1 end
+SOUNDKIT = { IG_QUEST_LIST_COMPLETE = 1, IG_MAINMENU_OPTION_CHECKBOX_ON = 2 }
+local function vec(a, b) return { GetXY = function() return a, b end } end
+CreateVector2D = vec
+C_Map = { -- one map per land, 40,000 yards across
+    GetWorldPosFromMapPos = function(id, v) local x, y = v:GetXY(); return W.land, vec(20000 - y * 40000, 20000 - x * 40000) end,
+    GetMapPosFromWorldPos = function() return 1, vec(0.5, 0.5) end,
+    GetBestMapForUnit = function() return W.map end, OpenWorldMap = function() end }
+MapCanvasDataProviderMixin = {}
+function CreateFromMixins() return {} end
+local canvas = new("Frame")
+WorldMapFrame = { IsShown = function() return true end, GetMapID = function() return W.map end, GetCanvas = function() return canvas end, GetCanvasScale = function() return 1 end, AddDataProvider = function(s, p) s.provider = p end }
+TomTom = { live = 0 }
+function TomTom:AddWaypoint(m, x, y, o) assert(m and x >= 0 and x <= 1 and y >= 0 and y <= 1 and o.title); self.live = self.live + 1; return {} end
+function TomTom:RemoveWaypoint(u) assert(type(u) == "table"); self.live = self.live - 1 end
+local Menu = {}
+Menu.__index = function(_, k) return Menu[k] or error("unknown menu method " .. tostring(k), 2) end
+local function item(p, text, a, b) assert(type(text) == "string"); local it = setmetatable({ text = text, items = {}, on = a, click = b or a }, Menu); p.items[#p.items + 1] = it; return it end
+Menu.CreateTitle, Menu.CreateButton, Menu.CreateCheckbox, Menu.CreateRadio = item, item, item, item
+function Menu:CreateDivider() end
+MenuUtil = { CreateContextMenu = function(_, build) W.menu = setmetatable({ items = {} }, Menu); build(nil, W.menu) end }
+
+local RP = {}
+local function load()
+    for line in io.lines(ROOT .. "WoWRoutePlanner.toc") do
+        line = line:gsub("%s+$", "")
+        if line ~= "" and line:sub(1, 1) ~= "#" then assert(loadfile(ROOT .. line:gsub("\\", "/")))("WoWRoutePlanner", RP) end
+    end
+end
+load()
+fire("PLAYER_LOGIN")
+
+local bad, checks = 0, 0
+local function check(name, ok, detail) checks = checks + 1; if not ok then bad = bad + 1; print("FAIL " .. name .. (detail and "  [" .. tostring(detail) .. "]" or "")) end end
+local function tick(dt) W.time = W.time + dt; WoWRoutePlannerPanel.scripts.OnUpdate(WoWRoutePlannerPanel, dt) end
+
+-- yards from a step's path
+local function offPath(step)
+    local best = 1e9
+    for i = 2, #step.path do
+        local a, b = step.path[i - 1], step.path[i]
+        local dn, dw = b.n - a.n, b.w - a.w; local L = dn * dn + dw * dw
+        local t = L > 0 and math.max(0, math.min(1, ((W.n - a.n) * dn + (W.w - a.w) * dw) / L)) or 0
+        best = math.min(best, math.sqrt((a.n + dn * t - W.n) ^ 2 + (a.w + dw * t - W.w) ^ 2))
+    end
+    return best
+end
+local function put(p) W.n, W.w, W.land = p.n, p.w, p.land end
+
+-- Follow the arrow at walking speed or mount speed; ride whatever a step says. Returns arrived, worst distance off the path, seconds
+local function follow(speed, wobble)
+    local worst, start, turns = 0, W.time, 0
+    for _ = 1, 60000 do
+        tick(0.2)
+        if RP.arrived then return true, worst, W.time - start end
+        local step, goal = RP.journey.steps[RP.step], RP.goal
+        if step.finish and (not step.start or not goal.yards or goal.yards < 30) then
+            if step.kind == "taxi" then -- a flight passes over other places on its way
+                W.taxi = true
+                local a, b = step.start, step.finish
+                for k = 0, 10 do W.n, W.w, W.land = a.n + (b.n - a.n) * k / 10, a.w + (b.w - a.w) * k / 10, b.land; tick(0.2) end
+                W.taxi = nil
+            end
+            put(step.finish); W.n = W.n + 6
+        elseif goal.angle then
+            W.facing = goal.angle
+            local a = goal.angle + math.sin(W.time * 1.7) * (wobble or 0)
+            W.n, W.w = W.n + math.cos(a) * speed * 0.2, W.w + math.sin(a) * speed * 0.2
+            if step.path and not goal.off and RP.step == turns then worst = math.max(worst, offPath(step)) end
+            turns = RP.step
+        else return false, worst, "stuck: " .. tostring(goal.note) end
+    end
+    return false, worst, "never arrived, step " .. RP.step
+end
+
+local routes = {}
+for line in io.lines(arg[1]) do local a, b, side, note, code = line:match("^(.-)|(.-)|(.-)|(.-)|(.*)$"); routes[#routes + 1] = { name = a .. " to " .. b, side = side, code = code } end
+
+-- every route, on foot and mounted with a wobbly hand
+local worstAll, worstName, total = 0, "", 0
+for i, r in ipairs(routes) do
+    for _, run in ipairs({ { 7, 0 }, { 14, 0.5 } }) do
+        local j, why = RP:ReadJourney(r.code)
+        if not j then check(r.name .. " reads", false, why) break end
+        local first = j.steps[1]
+        put(first.path and { n = first.path[1].n, w = first.path[1].w, land = first.land } or first.start or { n = 0, w = 0, land = 999 })
+        RP:StartJourney(j)
+        local ok, worst, info = follow(run[1], run[2])
+        check(r.name .. " at " .. run[1] .. " yd/s arrives", ok, info)
+        check(r.name .. " stays near the path", worst < 45, worst)
+        if worst > worstAll then worstAll, worstName = worst, r.name end
+        if ok then total = total + info end
+    end
+end
+
+-- pasting
+local good = routes[1].code
+local function refused(text, word) local j, why = RP:ReadJourney(text); return not j and why:find(word) ~= nil end
+check("line breaks don't matter", RP:ReadJourney("  " .. good:sub(1, 300) .. "\r\n" .. good:sub(301) .. "\n") ~= nil)
+check("cut short", refused(good:sub(1, -20), "missing"))
+check("empty", refused("", "Paste"))
+check("nonsense", refused("hello there", "isn't a route"))
+check("TomTom list", refused("/way #1437 1 2 x", "TomTom"))
+check("newer code", refused("WTJ2;1;x", "newer"))
+local function sealed(body) local h = 7; for i = 1, #body do h = (h * 31 + body:byte(i)) % 1000003 end; return "WTJ1;" .. h .. ";" .. body end
+check("seals like the website", sealed(good:match("WTJ1;%d+;(.*)")) == good)
+check("other game", refused(sealed("V,era,a,A,B,5;S,tele,1,x,;B,0,1,2"), "Classic Era"))
+for _, body in ipairs({ "V,forever,a,A,B,5", "V,forever,a,A,B,5;S,walk,1,x,", "V,forever,a,A,B,5;S,walk,1,x,;P,0,1,2", "V,forever,a,A,B,5;S,walk,1,x,;P,0,1,2,nan,3", "V,forever,a,A,B,5;I,1,x,", "V,forever,a,A,B,5;S,evil,1,x,;B,0,1,2" }) do
+    check("broken body refused", refused(sealed(body), "couldn't be read"), body)
+end
+local j = RP:ReadJourney(sealed("V,forever,a,A,%7cTx%7c%c3%a9,5;S,tele,1,%7cHlink%7c,;B,0,1,2"))
+check("pasted text can't add links", j and j.to == "||Tx||\195\169" and j.steps[1].text == "||Hlink||", j and j.to)
+
+-- the paste window
+SlashCmdList.WOWROUTEPLANNER("")
+local box; for _, f in ipairs(frames) do if f.kind == "EditBox" then box = f end end
+box:SetText("rubbish"); timers()
+check("window stays for a bad paste", WoWRoutePlannerImport.shown)
+box:SetText(good); timers()
+check("a good paste starts and closes", not WoWRoutePlannerImport.shown and RP.journey and RP.step == 1)
+check("kept in recent routes", #WoWRoutePlannerDB.recent == 1)
+
+-- wandering off, and finding the way back
+local step = RP.journey.steps[1]
+local function onPath(share) local p = step.path[math.floor(#step.path * share)]; return { n = p.n, w = p.w, land = step.land } end
+put(onPath(0.3)); for _ = 1, 5 do tick(0.2) end
+check("joins part way along", not RP.off and RP.along > step.length * 0.15, RP.along)
+W.n = W.n + 400; for _ = 1, 3 do tick(0.2) end
+check("notices being off the path", RP.off and RP:Now().off and RP.goal.angle, RP.off)
+local ok = follow(7); check("arrow leads back and on to the end", ok)
+RP:StartJourney(RP:ReadJourney(good)); put(onPath(0.1)); tick(0.2); put(onPath(0.8)); for _ = 1, 3 do tick(0.2) end
+check("shortcut picked up further along", not RP.off and RP.along > step.length * 0.6, RP.along)
+
+-- buttons
+RP:StartJourney(RP:ReadJourney(good)); put(onPath(0.05)); tick(0.2)
+local before = RP:Now().text; RP:Skip(1); check("Next moves on", RP:Now().text ~= before); RP:Skip(-1); check("Back goes back", RP:Now().text == before, RP:Now().text)
+for _ = 1, 40 do RP:Skip(1) end; check("Next ends at the finish", RP.arrived); RP:Skip(-1); check("Back from the finish", not RP.arrived)
+
+-- relog half way
+W.time = W.time + 60; put(onPath(0.6)); RP:StartJourney(RP:ReadJourney(good)); for _ = 1, 3 do tick(0.2) end; fire("PLAYER_LOGOUT")
+local along = RP.along; RP = {}; frames = {}; load(); fire("PLAYER_LOGIN"); tick(0.2)
+check("carries on after a relog", RP.journey and math.abs(RP.along - along) < 30, RP.along)
+
+-- secret values, dungeons, dying facing
+issecretvalue = function(v) return v == W.n end; tick(0.2); check("copes with a hidden position", RP.goal.note ~= nil); issecretvalue = nil
+W.inside = true; tick(0.2); check("pauses in a dungeon", RP.goal.note:find("outside") ~= nil, RP.goal.note)
+check("arrow hidden there", true); W.inside = nil
+RP.along = step.length - 30; W.inside = true; tick(0.2); check("entering the last dungeon ends the trip", RP.arrived); W.inside = nil
+
+-- menu: press everything
+RP:StartJourney(RP:ReadJourney(good)); W.map = 1; put(onPath(0.2))
+local function press(m) for _, it in ipairs(m.items) do if type(rawget(it, "on")) == "function" then it.on(); it.click() end; press(it) end end
+RP:OpenMenu(); press(W.menu); RP:StartJourney(RP:ReadJourney(good)); RP:OpenMenu(); press(W.menu)
+RP.db.tomtom = true; RP:StartJourney(RP:ReadJourney(good)); put(onPath(0.2)); for _ = 1, 3 do tick(0.2) end
+check("one TomTom waypoint", TomTom.live == 1, TomTom.live)
+follow(14); RP:StopJourney(); check("no TomTom waypoint left", TomTom.live == 0, TomTom.live)
+check("window hidden after stopping", not WoWRoutePlannerPanel.shown)
+for _, c in ipairs({ "help", "diag", "menu", "next", "back", "stop", "what" }) do SlashCmdList.WOWROUTEPLANNER(c) end
+WoWRoutePlanner_OnAddonCompartmentClick("x", "LeftButton")
+check("no hidden errors", #WoWRoutePlannerDB.errors == 0, table.concat(WoWRoutePlannerDB.errors, " / "))
+print(string.format("%d routes walked twice, %d checks, %d bad; furthest from a path %.0f yd (%s); %.0f hours of travel", #routes, checks, bad, worstAll, worstName, total / 3600))
+os.exit(bad > 0 and 1 or 0)

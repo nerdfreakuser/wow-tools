@@ -21,7 +21,7 @@ for(const v in V){const c=V[v],ms=new Set(c.maps),classic=['forever','era','tbc'
  // zones
  const ui=Object.fromEntries(L(v,'UiMap').map(u=>[u.ID,u]));const zones=[];
  for(const a of L(v,'UiMapAssignment').sort((a,b)=>a.UiMapID-b.UiMapID||a.OrderIndex-b.OrderIndex)){const u=ui[a.UiMapID];if(!u||u.Type!=3||!ms.has(a.MapID)||a.UiMin_0!=0||a.UiMin_1!=0||a.UiMax_0!=1||a.UiMax_1!=1||!a.Region_3)continue;
-  const z=[u.Name_lang,a.MapID,R(a.Region_0),R(a.Region_1),R(a.Region_3),R(a.Region_4)];if(/^zz|test|\(/i.test(z[0])||z[4]-z[2]<150||z[4]-z[2]>16000)continue;const cx=(z[2]+z[4])/2,cy=(z[3]+z[5])/2;
+  const z=[u.Name_lang,a.MapID,R(a.Region_0),R(a.Region_1),R(a.Region_3),R(a.Region_4),a.UiMapID];if(/^zz|test|\(/i.test(z[0])||z[4]-z[2]<150||z[4]-z[2]>16000)continue;const cx=(z[2]+z[4])/2,cy=(z[3]+z[5])/2;
   if(zones.some(q=>q[0]==z[0]&&q[1]==z[1]&&Math.hypot((q[2]+q[4])/2-cx,(q[3]+q[5])/2-cy)<4000))continue;zones.push(z)}
  const zoneAt=(m,x,y,hint)=>{let b=-1,bs=9e9;zones.forEach((z,i)=>{if(z[1]!=m||x<z[2]||x>z[4]||y<z[3]||y>z[5])return;const s=Math.max(Math.abs(x-(z[2]+z[4])/2)/(z[4]-z[2]),Math.abs(y-(z[3]+z[5])/2)/(z[5]-z[3]))+(hint&&z[0].includes(hint)?-9:0)+(cities.test(z[0])?-.4:0);if(s<bs){bs=s;b=i}});return b};
  const pts=[],add=(n,k,m,x,y,f,hint)=>{pts.push([n,k,m,R(x),R(y),f||'n',zoneAt(m,x,y,hint)]);return pts.length-1};

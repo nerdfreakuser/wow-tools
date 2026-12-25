@@ -185,8 +185,10 @@ class World {
     for (const i of free) if (graphed(P(i))) {
       let l = this.near(P(i), this.ground?.[P(i)[2]] ? 12 : 7, 1800); if (l.length < 3) l = this.near(P(i), 5, 5000).map(([j, y]) => [j, y * (y > 2400 ? 1.2 : 1)]); if (!l.length) l = this.near(P(i), 3, 1e5);
       // on the old continents a gap in the ground map falls back to an estimate; elsewhere it usually means a cliff or the void
-      const join = (j, est) => { const y = this.walked(P(i), P(j), (P(i)[2] > 1 || !this.classic && est > ((i === n ? S : i === n + 1 ? G : S).k === 'd' ? 1300 : 550)) && this.ground?.[P(i)[2]] ? null : est); if (y != null) put(i, j, y); };
+      const join = (j, est) => { const y = this.walked(P(i), P(j), (P(i)[2] > 1 || !this.classic && est > 550) && this.ground?.[P(i)[2]] ? null : est); if (y != null) put(i, j, y); };
       for (const [j, y] of l) if (graphed(P(j))) join(j, y);
+      // a dungeon door inside a cliff, with no real path from anywhere: estimate from the nearest stop
+      if (!this.classic && P(i)[2] < 2 && !xw[i] && (i === n ? S : i === n + 1 ? G : {}).k === 'd') for (const [j, y] of this.near(P(i), 1, 1700)) if (graphed(P(j))) put(i, j, y);
       for (const j of free) if (j > i && P(j)[2] === P(i)[2] && graphed(P(j)) && this.sameLand(P(i).slice(2, 5), P(j).slice(2, 5))) { const d = Math.hypot(P(i)[3] - P(j)[3], P(i)[4] - P(j)[4]); if (d < 2200) join(j, d * (d < 1000 ? 1.3 : 1.7)); }
     }
     const zoneGoal = G.k === 'z', gz = G.z, inZone = i => { if (!zoneGoal || i >= n) return false; const p = pts[i]; if (p[6] !== gz || p[2] !== G.m) return false; const zn = this.ground?.[p[2]]?.zoneAt?.(p[3], p[4]); if (zn && zn !== this.zones[gz][0] && this.zones.some(q => q[0] === zn)) return false; if (p[1] === 'f') return true; const z = this.zones[gz]; return Math.abs(p[3] - (z[2] + z[4]) / 2) < (z[4] - z[2]) * .4 && Math.abs(p[4] - (z[3] + z[5]) / 2) < (z[5] - z[3]) * .4; };
@@ -204,7 +206,8 @@ class World {
       if (inZone(u)) go(n + 1, 0, { k: 'in', t: 0 });
       if (u < n) {
         if (!o.noTaxi && g.taxi[u].length && !avoid.has('f' + u)) go(N + u, 9 + hop, { k: 'board', t: 9 });
-        for (const [j, i] of g.link[u]) { const l = this.links[i]; if (avoid.has('l' + i) || (o.noShip && l[5]) || (o.noPortal && l[2] === 'portal')) continue; go(j, l[4] + l[5] + hop, { k: 'link', t: l[4] + l[5], i }); }
+        // nobody goes through Deepholm just to come out at the other end of Orgrimmar
+        if (p[2] !== 646 || S.m === 646 || o.hearth?.m === 646) for (const [j, i] of g.link[u]) { const l = this.links[i]; if (avoid.has('l' + i) || (o.noShip && l[5]) || (o.noPortal && l[2] === 'portal')) continue; go(j, l[4] + l[5] + hop, { k: 'link', t: l[4] + l[5], i }); }
         for (const [j, y, d] of g.walk[u]) walkTo(j, y, d);
       }
       for (const [j, y] of xw[u] || []) walkTo(j, y, 0);

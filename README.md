@@ -25,7 +25,7 @@ A small static site: a route planner for every version of World of Warcraft, and
 
 Only needed when Blizzard changes the land. `tools/terrain/` reads an installed copy of WoW Forever (set `WOW` to its folder) and never writes to it. Needs Python with numpy, scipy, numba and Pillow. In a working folder put `liquid.csv` (LiquidType) and `area.csv` (AreaTable) from wago.tools, `files.csv` (the community file name list) and a folder called `out`, then for each map (0, 1, 2991):
 
-Outland (530) and Northrend (571) are not in that install. For those, run `download.py 530 571` first: it fetches about 1.6 GB from wago.tools into `net/`, one file at a time (over an hour). Also save the 3.80.2 tables as `liquid_wrath.csv` and `area_wrath.csv`.
+Outland (530) and Northrend (571) are not in that install. For those, run `download.py 530 571` first: it fetches about 1.6 GB from wago.tools into `net/`, one file at a time (over an hour). Mists has the old continents as Cataclysm reshaped them: they are maps 100 (Eastern Kingdoms) and 101 (Kalimdor) here, `download.py 101 100` fetches them (2.7 GB, about two hours) into `net_mop/`, with the 5.5.4 tables as `liquid_mop.csv` and `area_mop.csv`. Also save the 3.80.2 tables as `liquid_wrath.csv` and `area_wrath.csv`.
 
 1. `textures.py`, `names.py` once, then `extract.py <maps>`
 2. `solve.py <map>`: works out where you can stand and walk

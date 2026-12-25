@@ -83,8 +83,8 @@ JOIN=[(1,(2010,-760),(1480,-600)),(1,(-4650,-1834),(-4701,-1849)),(1,(-5386,-248
 # Howling Fjord's lifts: foot, top
 LIFTS=JOIN[1:5]+[(571,(1694,-5819),(1681,-5823)),(571,(406,-6185),(423,-6181)),(571,(948,-6077),(960,-6065)),(571,(390,-3944),(402,-3956)),(571,(-127,-4677),(-27,-4627))]
 JOIN+=LIFTS[4:]
-# the Mists continents: Timbermaw Hold's Moonglade door, the gate from Tanaris to Uldum
-JOIN+=[(101,(-8929,-1965),(-8929,-1905)),(101,(7400,-2196),(7340,-2196))]
+# the Mists continents: Timbermaw Hold's Moonglade door, the gate from Tanaris to Uldum, Dun Algaz, the way out of New Tinkertown
+JOIN+=[(100,(-4420,-2662),(-4320,-2662)),(100,(-5321,-45),(-5321,-80)),(101,(-8929,-1965),(-8929,-1905)),(101,(7400,-2196),(7340,-2196))]
 def join(m,g):
     import heapq
     y0,x0=np.load(f'out/{m}.npz')['org']

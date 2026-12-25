@@ -24,7 +24,7 @@ node scripts/route.cjs "org" "booty bay" --version forever --faction horde --lev
 - Check the "read as" lines. Names repeat across the world and typos are guessed at. If the script picked the wrong place, use `--find "name"` to list matches, then use a fuller name.
 - Bracketed ids such as `[f12]` mark steps a player might not have. If they say "I don't have that flight path", run it again with `--without f12`, adding to any ids already ruled out.
 - If they have no flight paths, or say they have to run or walk there, use `--no-flights`.
-- Lines starting with `-` under a step are walking directions worked out from the real terrain, with map coordinates to check on the way. Include them when the player is new to the area, has no flight path, or asks how to get there on foot. Otherwise `--brief` leaves them out. They exist for the Eastern Kingdoms, Kalimdor, Zephras Isle, Outland and Northrend in Forever, Era, Burning Crusade and Wrath, and for Kalimdor, Outland and Northrend in Mists.
+- Lines starting with `-` under a step are walking directions worked out from the real terrain, with map coordinates to check on the way. Include them when the player is new to the area, has no flight path, or asks how to get there on foot. Otherwise `--brief` leaves them out. They exist for the Eastern Kingdoms, Kalimdor, Zephras Isle, Outland and Northrend in Forever, Era, Burning Crusade and Wrath, and for the Eastern Kingdoms, Kalimdor, Outland and Northrend in Mists.
 - Only pass `--hearth` when the hearthstone is off cooldown.
 
 ## Herbalism in WoW Forever: `scripts/herbs.cjs`
@@ -47,7 +47,7 @@ The two scripts work well together: after suggesting a zone, offer the route the
 
 Players usually read this mid-game, so lead with the total time and the numbered steps, short enough to follow at a glance. Keep place names and map coordinates exactly as printed. Leave the bracketed ids out. Mention another route only if it's a useful choice. Pass on every WARNING line, because those are the ones that get characters killed. Finish with the map link if there is one.
 
-Times are estimates, so say "about". Riding times in Retail, and in Mists outside Kalimdor, Outland and Northrend, are the roughest, because they use straight-line distance. Some Retail portals need a quest first. If the script finds no way, say that instead of inventing one.
+Times are estimates, so say "about". Riding times in Retail, and in Pandaria, Vashj'ir, Quel'Thalas and the Azuremyst Isles, are the roughest, because they use straight-line distance. Some Retail portals need a quest first. If the script finds no way, say that instead of inventing one.
 
 ## If Node.js isn't available
 

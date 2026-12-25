@@ -1,13 +1,12 @@
 """Tiles -> out/<map>.npz : ground height, slope, water, road, texture and area on a 4.17-yard grid, plus object placements."""
 import sys,struct,pickle,re,csv,time,numpy as np,multiprocessing as mp,fetch as F
-C=None
+C=None;SMALL=False
 use,wmN,m2N,NM=pickle.load(open('use.pkl','rb'))
 ROAD=re.compile(r'road|cobble|brick|path|pav|street|flagstone|trail')
 isroad=lambda i:bool(ROAD.search(NM.get(i,'').split('/')[-1]))
-def init():
-    global C
-    import casc,io,contextlib
-    with contextlib.redirect_stdout(io.StringIO()): C=casc.Casc()
+def init(m):
+    global C,SMALL
+    C=F.source(m);w=C.get(F.WDT[m]);SMALL=not next(struct.unpack_from('<I',w,p)[0] for t,p,n in F.chunks(w) if t=='MPHD')&0x84
 def alpha(b,p,flags):
     if flags&0x200:
         o=np.zeros(4096,'u1');n=0
@@ -17,9 +16,11 @@ def alpha(b,p,flags):
             else:o[n:n+k]=np.frombuffer(b,'u1',k,p)[:4096-n];p+=k
             n+=k
         return o.reshape(64,64)/255.
+    if SMALL:   # 4 bits a pixel, in lands made before Wrath
+        q=np.frombuffer(b,'u1',2048,p);return np.stack([q&15,q>>4],1).reshape(64,64)/15.
     return np.frombuffer(b,'u1',4096,p).reshape(64,64)/255.
 def tile(a):
-    (ty,tx),f=a;r=C.get(f[0]);o=C.get(f[1]);t=C.get(f[3])
+    (ty,tx),f=a;r=C.get(f[0]);o=C.get(f[1]) or b'';t=C.get(f[3]) or b''
     H=np.zeros((128,128),'f4');S=np.zeros((128,128),'f4');W=np.full((128,128),-9999,'f4');LT=np.zeros((128,128),'u2')
     R=np.zeros((128,128),'f4');G=np.zeros((128,128),'i4');A=np.zeros((16,16),'i4');HO=np.zeros((128,128),'?')
     mh=None
@@ -65,9 +66,8 @@ def tile(a):
         if u=='MDDF':mm+=[struct.unpack_from('<2I6f2H',o,p+i*36) for i in range(n//36)]
     return ty,tx,H,S,W,LT,R,G,A,HO,wm,mm
 if __name__=='__main__':
-    init();F.get=C.get;P=mp.Pool(5,init)
-    LQ={int(r['ID']):(r.get('SoundBank'),r.get('Name','')) for r in csv.DictReader(open('liquid.csv',encoding='utf-8'))}
     for m in map(int,sys.argv[1:]):
+        init(m);F.get=C.get;P=mp.Pool(5,init,(m,));LQ={int(r['ID']):(r.get('SoundBank'),r.get('Name','')) for r in csv.DictReader(open(F.table('liquid',m),encoding='utf-8'))}
         t0=time.time();T=F.tiles(m);ys=[k[0] for k in T];xs=[k[1] for k in T];y0,x0=min(ys),min(xs);ny,nx=max(ys)-y0+1,max(xs)-x0+1
         sh=(ny*128,nx*128);D=dict(H=np.full(sh,-500,'f4'),S=np.zeros(sh,'f4'),W=np.full(sh,-9999,'f4'),LT=np.zeros(sh,'u2'),R=np.zeros(sh,'f4'),G=np.zeros(sh,'i4'),HO=np.zeros(sh,'?'));A=np.zeros((ny*16,nx*16),'i4');HAS=np.zeros((ny,nx),'?');wm={};mm={}
         for ty,tx,H,S,W,LT,R,G,a,HO,w,d in P.imap_unordered(tile,list(T.items()),4):

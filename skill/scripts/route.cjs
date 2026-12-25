@@ -61,7 +61,7 @@ for (const side of f ? [f] : ['a', 'h']) {
   console.log(`\n=== ${side === 'a' ? 'Alliance' : 'Horde'} ===`);
   if (a.name === b.name && a.m === b.m) { console.log('Already there.'); continue; }
   const rs = W.plan(a, b, { side, level, mount, cls, pref, dala: !!o.dalaran, noTaxi: !!o.noTaxi, hearth, avoid: new Set(avoid) });
-  if (!rs.length) { console.log('No way found. It may need a quest, a class teleport, or a step that was ruled out.'); continue; }
+  if (!rs.length) { console.log(!P.MOUNTS[mount][2] && ['tbc', 'wrath', 'mop'].includes(v) && W.route(a, b, { side, level: 80, mount: 'f280', cls, pref: 'fast', avoid: new Set() }) ? 'No way found without a flying mount' + (o.noTaxi ? ' or a flight path.' : '.') : 'No way found. It may need a quest, a class teleport, or a step that was ruled out.'); continue; }
   const main = rs[0]; Ground.refine(W, rs, W.ground, { level, speed: P.MOUNTS[mount][1], pref }); if (rs[0] !== main) main.label = 'another way';
   if (!rs[0].steps.length) { console.log('Already there.'); continue; }
   rs.forEach((r, i) => {

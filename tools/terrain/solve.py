@@ -147,14 +147,15 @@ def objects(C,m):
             if T is None:continue
             s=(q[17]/1024 if q[14]&4 else 1) if fn is wmo else q[8]/1024
             yield fn is wmo,q,(T.reshape(-1,3)*s@mat(q[5],q[6],q[7]).T+[Z-q[4],Z-q[2],q[3]]).reshape(-1,3,3)
-def lava():
+def lava(m):
     import csv
-    return {int(r['ID']) for r in csv.DictReader(open('liquid.csv',encoding='utf-8')) if r['SoundBank'] in('2','3')}
+    return {int(r['ID']) for r in csv.DictReader(open(F.table('liquid',m),encoding='utf-8')) if r['SoundBank'] in('2','3')}
 if __name__=='__main__':
     import os;ST=float(os.environ.get('ST','1.0'));OD=os.environ.get('OD','out');os.makedirs(OD,exist_ok=True)
-    import casc;m=int(sys.argv[1]);t=time.time();C=casc.Casc();D=np.load(f'out/{m}.npz');H=D['H'].astype('f8');y0,x0=D['org'];X0=(32-y0)*128*U;Y0=(32-x0)*128*U
+    import casc;m=int(sys.argv[1]);t=time.time();C=F.source(m);D=np.load(f'out/{m}.npz');H=D['H'].astype('f8');y0,x0=D['org'];X0=(32-y0)*128*U;Y0=(32-x0)*128*U
     from scipy import ndimage as nd
     FL=np.full(H.shape+(8,),np.nan,'f4');WL=np.zeros(H.shape+(2,),'u8');n=0;HO=D['HO'].copy()
+    if m==530:HO|=H<-400   # the void under Outland
     L=list(objects(C,m));L.sort(key=lambda o:-len(o[2])*o[0])
     for w,q,T in L:
         raster(T,FL,WL,H,X0,Y0,w);n+=1
@@ -167,9 +168,9 @@ if __name__=='__main__':
                     step|=(np.abs(np.roll(FL[i0:i1,j0:j1],(a,b),(0,1))-h[...,None])<3.5).any(2)
             f&=~step;HO[i0:i1,j0:j1]|=f;print('city',q[0],round(Z-q[4]),round(Z-q[2]),int(f.sum()))
     print('objects',n,'floor cells',int((~np.isnan(FL[...,0])).sum()),round(time.time()-t),'s',flush=True)
-    d=json.load(open(os.path.dirname(os.path.abspath(__file__))+'/../../data/forever.json'));P=[(int((X0-p[3])/U),int((Y0-p[4])/U)) for p in d['pts'] if p[2]==m and p[1] in 'wftd']
+    d=json.load(open(os.path.dirname(os.path.abspath(__file__))+'/../../data/'+('wrath' if m in F.WEB else 'forever')+'.json'));P=[(int((X0-p[3])/U),int((Y0-p[4])/U)) for p in d['pts'] if p[2]==m and p[1] in 'wftd' and ' - ' not in p[0]]
     P=np.array([p for p in P if 0<=p[0]<H.shape[0] and 0<=p[1]<H.shape[1] and np.isnan(FL[max(0,p[0]-6):p[0]+7,max(0,p[1]-6):p[1]+7]).mean()>.985],'i8')
-    BAD=np.isin(D['LT'],list(lava()))
+    BAD=np.isin(D['LT'],list(lava(m)))
     o,near,zl,zh,wt,kh=flood(H,D['S'].astype('f8'),D['W'].astype('f8'),BAD,D['R'].astype('f8'),HO,FL,WL,P,ST)
     np.save(f'{OD}/{m}.walk.npy',o);(OD=='out') and np.save(f'out/{m}.floor.npy',FL);np.save(f'{OD}/{m}.near.npy',near);city=HO&~D['HO'];zz=np.where(wt|((zh-zl>5)&(kh==0)&nd.binary_dilation(D['R']>.35,iterations=2))|((zh-zl>12)&(kh>0)&~nd.binary_dilation(city,iterations=4)),zh,zl);o[(wt)&(zh-zl>3)&(o==1)]=2;np.save(f'{OD}/{m}.z.npy',zz);np.save(f'{OD}/{m}.wl.npy',WL);np.save(f'{OD}/{m}.ho.npy',HO);np.save(f'{OD}/{m}.bad.npy',BAD);print('cells',np.bincount(o.ravel(),minlength=5),round(time.time()-t),'s')
     from PIL import Image

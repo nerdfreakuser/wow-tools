@@ -1,5 +1,12 @@
 import sys,struct,os,time,urllib.request,concurrent.futures as cf
-V='1.60.1.71619';WDT={0:775971,1:782779,2991:7198644}
+V='1.60.1.71619';WDT={0:775971,1:782779,2991:7198644,530:828395,571:822688}
+WEB={530,571}   # lands the Forever install doesn't have: read through net.py
+table=lambda n,m:f'{n}_wrath.csv' if m in WEB else f'{n}.csv'
+def source(m):
+    if m in WEB:
+        import net;return type('Net',(),{'get':staticmethod(lambda i:net.get(i,web=False))})
+    import casc,io,contextlib
+    with contextlib.redirect_stdout(io.StringIO()):return casc.Casc()
 def get(fid,ver=V):
     p=f'raw/{fid}'
     if os.path.exists(p): return open(p,'rb').read()
@@ -20,7 +27,8 @@ def tiles(m):
         if t=='MAID':
             for i in range(4096):
                 f=struct.unpack_from('<8I',b,o+i*32)
-                if f[0]: d[(i>>6,i&63)]=f
+                # map 530 also holds Quel'Thalas and the Azuremyst Isles: keep Outland's corner
+                if f[0] and not (m==530 and not (18<(i>>6)<47 and (i&63)<34)): d[(i>>6,i&63)]=f
     return d
 def has_land(b):
     # any vertex above sea level

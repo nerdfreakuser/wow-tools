@@ -31,10 +31,10 @@ async function world(v) {
 const unzip = async r => new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 // real ground for the walking parts; without it the planner still works, with plain maps and estimates
 async function ground(ms) {
-  tiles ??= await fetch('maps/index.json?v=1').then(r => r.ok ? r.json() : null).catch(() => null);
-  await Promise.all(ms.map(async m => { try { grounds[m] ??= fetch(`ground/${m}.bin?v=1`).then(r => { if (!r.ok) throw 0; return unzip(r); }).then(b => new Ground(b)); grounds[m] = await grounds[m]; } catch { delete grounds[m]; } }));
+  tiles ??= await fetch('maps/index.json?v=2').then(r => r.ok ? r.json() : null).catch(() => null);
+  await Promise.all(ms.map(async m => { try { grounds[m] ??= fetch(`ground/${m}.bin?v=2`).then(r => { if (!r.ok) throw 0; return unzip(r); }).then(b => new Ground(b)); grounds[m] = await grounds[m]; } catch { delete grounds[m]; } }));
 }
-const hasTiles = m => tiles && tiles[m] && (Ground.LANDS[st.v] || []).includes(m);
+const hasTiles = g => tiles && tiles[g.m] && Ground.covers(st.v, g.m, g.pts[0].x, g.pts[0].y);
 function controls() {
   $('versions').querySelectorAll('input').forEach(i => i.checked = i.value === st.v);
   $('side-' + st.side).checked = true; $('level').value = st.level; $('level').max = VERSIONS[st.v].max;
@@ -79,7 +79,7 @@ function show() {
   const { a, b } = routes, r = routes[sel];
   $('tabs').innerHTML = routes.length > 1 ? routes.map((q, i) => `<button type="button" data-tab="${i}" aria-pressed="${i === sel}"><b>${mins(q.time)}</b>${i ? q.label : { fast: 'Fastest', simple: 'Fewest changes', safe: 'Safest roads' }[st.pref]}</button>`).join('') : '';
   if (a.name === b.name && a.m === b.m || r && !r.steps.length) { $('log').innerHTML = `<h2 class="sum">You’re already there</h2><p>${esc(b.name)} is where you’re standing.</p>`; drawMaps(null, a, b); return; }
-  if (!r) { $('log').innerHTML = `<h2 class="sum">No way through</h2><p>${st.avoid.some(x => x.v === st.v) ? 'Nothing reaches ' + esc(b.name) + ' without the steps you ruled out. Remove one above to try again.' : `${esc(b.name)} can’t be reached from ${esc(a.name)} with the travel this planner knows about. It may need a quest or a mage.`}</p>`; drawMaps(null, a, b); return; }
+  if (!r) { $('log').innerHTML = `<h2 class="sum">No way through</h2><p>${st.avoid.some(x => x.v === st.v) ? 'Nothing reaches ' + esc(b.name) + ' without the steps you ruled out. Remove one above to try again.' : `${esc(b.name)} can’t be reached from ${esc(a.name)} with the travel this planner knows about. ${needsFlying(a, b) ? st.nofp ? 'You need a flying mount or a flight path for it.' : 'You can only get there with a flying mount.' : 'It may need a quest or a mage.'}`}</p>`; drawMaps(null, a, b); return; }
   const ts = r.steps.map((s, i) => W.describe(s, r.steps[i + 1], i === r.steps.length - 1, st.mount));
   const wait = r.steps.reduce((t, s) => t + (s.wait || 0), 0);
   $('log').innerHTML = `<h2 class="sum">${esc(a.name)} to ${esc(b.name)}</h2><p class="sub">About ${mins(r.time)}${wait > 45 ? `, including ${mins(wait)} of average waiting` : ''}</p>` +
@@ -90,6 +90,7 @@ function show() {
   routes.ts = ts; drawMaps(r, a, b);
 }
 // Maps: land is painted from the known places of each continent, so it works for every version.
+const needsFlying = (a, b) => !(MOUNTS[st.mount] || MOUNTS.foot)[2] && ['tbc', 'wrath', 'mop'].includes(st.v) && !!W.route(a, b, { side: st.side, level: 80, mount: 'f280', cls: st.cls, pref: 'fast', avoid: new Set() });
 function drawMaps(r, a, b) {
   const segs = {}, order = [], add = (m, k) => { if (!segs[k]) { segs[k] = { m, pts: [], lines: [], k }; order.push(k); } return segs[k]; };
   const key = p => W.region(p.m, p.x, p.y);
@@ -98,8 +99,8 @@ function drawMaps(r, a, b) {
   const last = order.length - 1; const seen = new Set();
   const span = g => { const X = g.pts.map(p => p.x), Y = g.pts.map(p => p.y); return Math.max(Math.max(...X) - Math.min(...X), Math.max(...Y) - Math.min(...Y)); };
   let list = order.map(k => segs[k]); if (list.length > 2) list = list.filter((g, i) => i === 0 || i === last || span(g) > 700).slice(0, 5);
-  live.length = 0; $('maps').innerHTML = list.map((g, i) => hasTiles(g.m) ? `<div class="map real" data-n="${i}" style="aspect-ratio:600/${list.length > 2 ? 330 : list.length > 1 ? 400 : 620}"></div>` : map(g, a, b, r, list.length)).join('');
-  list.forEach((g, i) => { if (hasTiles(g.m)) live.push(new RealMap($('maps').querySelector(`[data-n="${i}"]`), tiles[g.m], g, { W, a, b, r, side: st.side, esc })); });
+  live.length = 0; $('maps').innerHTML = list.map((g, i) => hasTiles(g) ? `<div class="map real" data-n="${i}" style="aspect-ratio:600/${list.length > 2 ? 330 : list.length > 1 ? 400 : 620}"></div>` : map(g, a, b, r, list.length)).join('');
+  list.forEach((g, i) => { if (hasTiles(g)) live.push(new RealMap($('maps').querySelector(`[data-n="${i}"]`), tiles[g.m], g, { W, a, b, r, side: st.side, esc })); });
 }
 function map(g, a, b, r, n) {
   const w = 600, h = n > 2 ? 270 : n > 1 ? 340 : 560;

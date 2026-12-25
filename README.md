@@ -15,7 +15,7 @@ A small static site: a route planner for every version of World of Warcraft, and
 - `engine.js`: place search and route finding
 - `paths.js`: real walking paths over the terrain, and the directions written from them
 - `map.js`: the zoomable map
-- `maps/`, `ground/`: map pictures and walking grids for the old continents, made by `tools/terrain/`
+- `maps/`, `ground/`: map pictures and walking grids for the old continents, Outland and Northrend, made by `tools/terrain/`
 - `data/*.json`: travel network for each version, made by `tools/build.js`
 - `herbs.html`: made by `tools/make-herbs.js` from the original guide
 - `tools/measure.js`: run after `tools/build.js`; swaps guessed walking distances for measured ones
@@ -25,10 +25,12 @@ A small static site: a route planner for every version of World of Warcraft, and
 
 Only needed when Blizzard changes the land. `tools/terrain/` reads an installed copy of WoW Forever (set `WOW` to its folder) and never writes to it. Needs Python with numpy, scipy, numba and Pillow. In a working folder put `liquid.csv` (LiquidType) and `area.csv` (AreaTable) from wago.tools, `files.csv` (the community file name list) and a folder called `out`, then for each map (0, 1, 2991):
 
+Outland (530) and Northrend (571) are not in that install. For those, run `download.py 530 571` first: it fetches about 1.6 GB from wago.tools into `net/`, one file at a time (over an hour). Also save the 3.80.2 tables as `liquid_wrath.csv` and `area_wrath.csv`.
+
 1. `textures.py`, `names.py` once, then `extract.py <maps>`
 2. `solve.py <map>`: works out where you can stand and walk
 3. `node short.js <ground folder>/ 1 w` lists links that look too short or are cut; `carve.py <map>` traces the cut ones in 3D
-4. `pack.py <map>` writes `ground/`, `render.py <map>` writes `maps/`
+4. `pack.py <map>` writes `ground/`, `render.py <map>` writes `maps/`, then `render.py index` lists them
 5. `tools/measure.js` and the tests
 
 The other versions use the same land with the parts only Forever has closed off (`NEW` in `paths.js`).

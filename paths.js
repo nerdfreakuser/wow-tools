@@ -63,7 +63,7 @@ class Ground {
     f.off = Math.hypot(z[0][0] - e0[0], z[0][1] - e0[1]) + Math.hypot(z[z.length - 1][0] - e1[0], z[z.length - 1][1] - e1[1]); return f;
   }
   // walking distance between two points, with swimming counted as slower, and long swims as something to avoid; null if this ground can't tell
-  yards(a, b) { const p = this.path([a, b]); return p && p.off < 130 ? p.yards + p.swim * .5 + Math.max(0, p.swim - 150) * 2 + p.off : null; }
+  yards(a, b) { const p = this.path([a, b]); if (p && this.m > 1 && this.m !== 2991 && p.swim > 900) return null; /* nobody swims round Northrend */ return p && p.off < 130 ? p.yards + p.swim * .5 + Math.max(0, p.swim - 150) * 2 + p.off : null; }
   // straighten the zigzag of grid steps across open ground, without leaving a road or cutting a corner
   walkLine(a, b) { const n = Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])) * 2; let s = 0; for (let i = 1; i <= n; i++) { const v = this.get(Math.round(a[0] + (b[0] - a[0]) * i / n), Math.round(a[1] + (b[1] - a[1]) * i / n)); if (!v) return Infinity; s += COST[v]; } return n ? s / n * Math.hypot(a[0] - b[0], a[1] - b[1]) : 0; }
   pull(c) {
@@ -115,11 +115,13 @@ class Ground {
 }
 // Lands with real ground, by game version. Later versions changed the old continents, so they are left out.
 Ground.NEW = NEW;
-Ground.LANDS = { forever: [0, 1, 2991], era: [0, 1], tbc: [0, 1], wrath: [0, 1] };
+Ground.LANDS = { forever: [0, 1, 2991], era: [0, 1], tbc: [0, 1, 530], wrath: [0, 1, 530, 571], mop: [530, 571] };
+// map 530 also holds Quel'Thalas and the Azuremyst Isles, which have no ground map: only Outland's corner counts
+Ground.covers = (v, m, x, y) => (Ground.LANDS[v] || []).includes(m) && (m !== 530 || y > -3000);
 // Gives each walking step its true path, length, time and directions. g: map id -> Ground
 Ground.refine = (W, routes, g, o) => {
   for (const r of routes) r.steps.forEach((s, i) => {
-    const G = g[s.from.m]; if (s.k !== 'walk' || !G || s.real) return;
+    const G = g[s.from.m]; if (s.k !== 'walk' || !G || s.real || W.sky(s.from.m, s.from.x, s.from.y) || W.sky(s.to.m, s.to.x, s.to.y)) return; // Dalaran's streets are not on the ground map
     const p = G.path(s.path.map(q => [q.x, q.y])); if (!p || s.y > 300 && p.yards > s.y * 2 + 600) return; // the ground map has a gap here: keep the estimate
     const last = i === r.steps.length - 1 && s.to.kind === 'g', to = last ? s.to.name : W.label(s.to), t = Math.max(5, (p.yards - p.swim) / o.speed + p.swim / SWIM);
     r.time += t - s.t; s.t = t; s.y = p.yards; s.real = p;

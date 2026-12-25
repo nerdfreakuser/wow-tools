@@ -1,7 +1,8 @@
 """walk grid -> ground/<map>.bin for the site: 8.3-yard cells, area names and named crossings."""
 import sys,struct,pickle,csv,gzip,json,re,numpy as np
 Z=17066.66667;U=Z/4096;import os;SITE=os.path.normpath(os.path.dirname(os.path.abspath(__file__))+'/../..')+'/';OD=os.environ.get('OD','out');OUT=SITE+'ground/' if OD=='out' else OD+'/'
-AR={int(r['ID']):r for r in csv.DictReader(open('area.csv',encoding='utf-8'))}
+import fetch as F
+AR={}
 _,_,_,NM=pickle.load(open('use.pkl','rb'))
 WALL=3
 def grid(m):
@@ -79,6 +80,9 @@ def stitch(o,g,Zf):
     print('stitched cells',tot);return g
 # passages known to be open in the game that the models leave a small gap in: map, one side, other side
 JOIN=[(1,(2010,-760),(1480,-600)),(1,(-4650,-1834),(-4701,-1849)),(1,(-5386,-2480),(-5376,-2545)),(1,(-1270,170),(-1325,205)),(1,(-1050,-190),(-1060,-240)),(0,(1733,512),(1640,505))]
+# Howling Fjord's lifts: foot, top
+LIFTS=JOIN[1:5]+[(571,(1694,-5819),(1681,-5823)),(571,(406,-6185),(423,-6181)),(571,(948,-6077),(960,-6065)),(571,(390,-3944),(402,-3956)),(571,(-127,-4677),(-27,-4627))]
+JOIN+=LIFTS[4:]
 def join(m,g):
     import heapq
     y0,x0=np.load(f'out/{m}.npz')['org']
@@ -101,6 +105,7 @@ def join(m,g):
         print('joined',a,b,'by filling',n,'cells of',D[B]-39*n)
     return g
 def main(m):
+    global AR;AR={int(r['ID']):r for r in csv.DictReader(open(F.table('area',m),encoding='utf-8'))}
     import os;os.makedirs(OUT,exist_ok=True)
     D=np.load(f'out/{m}.npz');y0,x0=D['org'];g=join(m,grid(m));A=D['A']
     from scipy import ndimage as nd
@@ -121,7 +126,7 @@ def main(m):
         if not re.search('bridge|span|tunnel',f):continue
         x,y=Z-q[4],Z-q[2];sz=max(q[11]-q[8],q[13]-q[10]);k='tunnel' if 'tunnel' in f else 'bridge'
         sp.append(['the Thandol Span' if 'thandol' in f else 'the tunnel' if k=='tunnel' else 'the bridge',k,round(x),round(y),round(sz)])
-    for mm,a,b in JOIN[1:5]:
+    for mm,a,b in LIFTS:
         if mm==m:sp.append(['the lift','lift',(a[0]+b[0])//2,(a[1]+b[1])//2,30])
     h,w=g.shape;f=g.ravel();pk=(f[0::4]|f[1::4]<<2|f[2::4]<<4|f[3::4]<<6).astype('u1')
     j=json.dumps(dict(m=m,x0=round(float(X),2),y0=round(float(Y),2),cell=2*U,w=w,h=h,areas=areas,spans=sp),ensure_ascii=False,separators=(',',':')).encode()

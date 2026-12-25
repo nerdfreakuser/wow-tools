@@ -54,6 +54,7 @@ const ALIAS = {
 const VERB = { walk: 'Ride', fly: 'Fly', taxi: 'Flight path', boat: 'Boat', zeppelin: 'Zeppelin', airship: 'Airship', portal: 'Portal', tele: 'Teleport', passage: 'Passage', tram: 'Tram', lift: 'Lift' };
 const clean = s => s.replace(/^(\w)/, c => c.toUpperCase()).replace(/ dock$| zeppelin tower$/, '');
 const mins = s => s < 55 ? Math.max(5, Math.round(s / 5) * 5) + ' sec' : Math.round(s / 60) + ' min';
+const bare = s => s.replace(/^The | City$/g, '');
 const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f'’`]/g, '').replace(/[^a-z0-9]+/g, ' ').trim().replace(/^the /, '');
 function lev(a, b) {
   let p = Array.from({ length: b.length + 1 }, (_, i) => i);
@@ -68,8 +69,10 @@ const REG = { 2222: [['oribos', -1834, 1400], ['maw', 4400, 6600], ['rev', -3391
 class World {
   constructor(v, d) {
     const { land, ...rest } = d; Object.assign(this, rest); this.grids = land || {}; this.v = v; this.classic = !!VERSIONS[v].classic;
+    // quest-only flights, such as "Nagrand - PvP - Attack Run", are no use to a traveller
+    const quest = p => (v === 'tbc' || v === 'wrath') && p[0].includes(' - '); this.taxi = d.taxi.filter(t => !quest(d.pts[t[0]]) && !quest(d.pts[t[1]]));
     this.places = [];
-    for (let i = d.nT; i < d.pts.length; i++) { const p = d.pts[i]; this.places.push({ name: p[0], k: p[1], m: p[2], x: p[3], y: p[4], z: p[6], n: norm(p[0]) }); }
+    for (let i = d.nT; i < d.pts.length; i++) { const p = d.pts[i]; if (quest(p)) continue; this.places.push({ name: p[0], k: p[1], m: p[2], x: p[3], y: p[4], z: p[6], n: norm(p[0]) }); }
     this.region_ = d.pts.slice(0, d.nT).map(p => this.region(p[2], p[3], p[4]));
     this.byRegion = {}; this.region_.forEach((r, i) => (this.byRegion[r] ||= []).push(i));
     this.byMap = {}; for (let i = 0; i < d.nT; i++) (this.byMap[d.pts[i][2]] ||= []).push(i);
@@ -84,6 +87,10 @@ class World {
     const c = Math.floor((x - q[0]) / q[2]), r = Math.floor((y - q[1]) / q[2]);
     return c < 0 || r < 0 || c >= q[3] || r >= q[4] ? '0' : q[5][c * q[4] + r] || '0';
   }
+  // Dalaran floats: nothing walks between it and the forest below
+  sky(m, x, y) { return m === 571 && Math.hypot(x - 5807, y - 588) < 430; }
+  // lands where walking follows measured links (this.graphs, from tools/measure.js) instead of straight lines
+  graphed(m, x, y) { return m < 2 ? this.classic : !!this.graphs?.includes(m) && (m !== 530 || y > -3000) && !this.sky(m, x, y); }
   sameLand(a, b) { if (a[0] !== b[0]) return false; const p = this.land(...a), q = this.land(...b); return p === '0' || q === '0' || p === q; }
   canFly(m, x, y) {
     if (this.v === 'era' || this.v === 'forever') return false;
@@ -170,15 +177,17 @@ class World {
     }
     const N = n + extra.length, P = i => i < n ? pts[i] : extra[i - n];
     const reg = i => i < n ? this.region_[i] : this.region(P(i)[2], P(i)[3], P(i)[4]);
-    const graphed = m => this.classic && m < 2;
+    const graphed = p => this.graphed(p[2], p[3], p[4]), sky = p => this.sky(p[2], p[3], p[4]);
     const ground = M[1], free = [];
     for (let i = n; i < N; i++) free.push(i);
     const xw = {}; // walking edges touching extra nodes on graphed continents
     const put = (a, b, y) => { (xw[a] ||= []).push([b, y, 0]); (xw[b] ||= []).push([a, y, 0]); };
-    for (const i of free) if (graphed(P(i)[2])) {
+    for (const i of free) if (graphed(P(i))) {
       let l = this.near(P(i), this.ground?.[P(i)[2]] ? 12 : 7, 1800); if (l.length < 3) l = this.near(P(i), 5, 5000).map(([j, y]) => [j, y * (y > 2400 ? 1.2 : 1)]); if (!l.length) l = this.near(P(i), 3, 1e5);
-      for (const [j, y] of l) put(i, j, this.walked(P(i), P(j), y));
-      for (const j of free) if (j > i && P(j)[2] === P(i)[2] && this.sameLand(P(i).slice(2, 5), P(j).slice(2, 5))) { const d = Math.hypot(P(i)[3] - P(j)[3], P(i)[4] - P(j)[4]); if (d < 2200) put(i, j, this.walked(P(i), P(j), d * (d < 1000 ? 1.3 : 1.7))); }
+      // on the old continents a gap in the ground map falls back to an estimate; elsewhere it usually means a cliff or the void
+      const join = (j, est) => { const y = this.walked(P(i), P(j), P(i)[2] > 1 && this.ground?.[P(i)[2]] ? null : est); if (y != null) put(i, j, y); };
+      for (const [j, y] of l) if (graphed(P(j))) join(j, y);
+      for (const j of free) if (j > i && P(j)[2] === P(i)[2] && graphed(P(j)) && this.sameLand(P(i).slice(2, 5), P(j).slice(2, 5))) { const d = Math.hypot(P(i)[3] - P(j)[3], P(i)[4] - P(j)[4]); if (d < 2200) join(j, d * (d < 1000 ? 1.3 : 1.7)); }
     }
     const zoneGoal = G.k === 'z', gz = G.z, inZone = i => { if (!zoneGoal || i >= n) return false; const p = pts[i]; if (p[6] !== gz || p[2] !== G.m) return false; const zn = this.ground?.[p[2]]?.zoneAt?.(p[3], p[4]); if (zn && zn !== this.zones[gz][0] && this.zones.some(q => q[0] === zn)) return false; if (p[1] === 'f') return true; const z = this.zones[gz]; return Math.abs(p[3] - (z[2] + z[4]) / 2) < (z[4] - z[2]) * .4 && Math.abs(p[4] - (z[3] + z[5]) / 2) < (z[5] - z[3]) * .4; };
     // states: 0..N-1 on the ground, N..2N-1 in the air on a taxi
@@ -199,9 +208,10 @@ class World {
         for (const [j, y, d] of g.walk[u]) walkTo(j, y, d);
       }
       for (const [j, y] of xw[u] || []) walkTo(j, y, 0);
-      if (!graphed(p[2])) {
-        const r = reg(u), fly = M[2] && this.canFly(...a), F = fly ? M[2] : ground, f = fly ? 1.05 : 1.35, take = fly ? 4 : 0;
-        const each = j => { if (j === u) return; const q = P(j), d = Math.hypot(q[3] - p[3], q[4] - p[4]); if (!fly && p[2] < 2 && !this.sameLand(a, q.slice(2, 5))) return; const t = d * f / F + (d > 150 ? take : 0); go(j, t, { k: fly && d > 150 ? 'fly' : 'walk', t, y: d * f, d: 0 }); };
+      const onGraph = graphed(p), fly = M[2] && this.canFly(...a);
+      if (!onGraph || fly) {
+        const r = reg(u), F = fly ? M[2] : ground, f = fly ? 1.05 : 1.35, take = fly ? 4 : 0;
+        const each = j => { if (j === u) return; const q = P(j), d = Math.hypot(q[3] - p[3], q[4] - p[4]); if (!fly && p[2] < 2 && !this.sameLand(a, q.slice(2, 5))) return; if (!(fly && d > 150) && (onGraph || graphed(q) || sky(p) !== sky(q))) return; const t = d * f / F + (d > 150 ? take : 0); go(j, t, { k: fly && d > 150 ? 'fly' : 'walk', t, y: d * f, d: 0 }); };
         for (const j of this.byRegion[r] || []) each(j);
         for (const j of free) if (reg(j) === r) each(j);
       }
@@ -233,7 +243,7 @@ class World {
     if (s.k === 'taxi') return [`Take the flight path to ${to}`, `Flight master in ${this.label(s.from)}` + (s.via.length ? `. Passes ${s.via.map(v => this.label(v)).join(', ')}` : ''), 'f' + s.to.i, 'Flight: ' + to];
     if (s.k === 'walk' || s.k === 'fly') {
       const nx = next && { taxi: 'the flight master', boat: 'the dock', zeppelin: 'the zeppelin tower', airship: 'the airship', portal: 'the portal', passage: 'the passage', tram: 'the Deeprun Tram', lift: 'the lift' }[next.k];
-      const via = [...new Set(s.via.filter(v => !s.real || s.real.pts.some((p, i, a) => { const q = a[i + 1] || p, X = q[0] - p[0], Y = q[1] - p[1], L = X * X + Y * Y, t = L ? Math.max(0, Math.min(1, ((v.x - p[0]) * X + (v.y - p[1]) * Y) / L)) : 0; return Math.hypot(v.x - p[0] - t * X, v.y - p[1] - t * Y) < 160; })).map(v => this.label(v)))].filter(n => ![to, this.label(s.from)].some(o => o.replace(/^The /, "") === n.replace(/^The /, ""))).slice(0, 4);
+      const via = [...new Set(s.via.filter(v => !s.real || s.real.pts.some((p, i, a) => { const q = a[i + 1] || p, X = q[0] - p[0], Y = q[1] - p[1], L = X * X + Y * Y, t = L ? Math.max(0, Math.min(1, ((v.x - p[0]) * X + (v.y - p[1]) * Y) / L)) : 0; return Math.hypot(v.x - p[0] - t * X, v.y - p[1] - t * Y) < 160; })).map(v => this.label(v)))].filter(n => ![to, this.label(s.from)].some(o => bare(o) === bare(n))).slice(0, 4);
       return [last && s.to.kind === 'g' ? `${V} to ${s.to.name}` : nx ? `${V} to ${nx} ${s.to.kind === 'x' ? '' : 'in ' + this.nameOf(s.to.i, s.to.kind === 'l')}`.trim() : `${V} to ${to}`, `${spot} on the map` + (via.length ? `, by way of ${via.join(', ')}` : ''), null];
     }
     if (s.k === 'tele') return [`Use ${s.label === 'Mage teleport' ? 'Teleport: ' + s.to.name : s.label}`, `Takes you to ${s.to.name}`, null];

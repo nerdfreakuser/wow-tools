@@ -1,5 +1,5 @@
 """our own parchment-style drawing of each land, cut into WebP tiles: maps/<map>/<zoom>/<row>_<col>.webp"""
-import re,sys,struct,pickle,json,os,numpy as np,casc
+import re,sys,struct,pickle,json,os,numpy as np,fetch as F
 from PIL import Image,ImageDraw,ImageFilter
 from scipy import ndimage as nd
 Z=17066.66667;U=Z/4096;SITE=os.path.normpath(os.path.dirname(os.path.abspath(__file__))+'/../..')+'/';OUT=SITE+'maps/'
@@ -17,13 +17,17 @@ PAL=[('snow|ice|frost',(236,240,244)),('lava|magma|ember',(150,84,58)),('ash|bur
  ('sand|beach|desert|shore|dune|salt|tanaris|silithus',(232,208,146)),('jungle|fern|leaf|leaves|clover',(120,146,72)),('moss',(134,148,84)),('mudgrass|dirtgrass|grassdirt',(158,152,92)),('grass|weed|flower|crop|field|root|vine',(140,160,82)),
  ('mud|muck|swamp|bog|marsh|wet',(130,122,84)),('rock|cliff|stone|crack|gravel|pebble|cobble|brick|road',(172,154,128)),('barrens|durotar|badland|thousand|desolace|searing',(206,158,104)),
  ('dirt|base|ground|soil|earth',(182,150,102)),('elwynn|westfall|hillsbrad|arathi|mulgore|feralas|ashenvale|teldrassil|stranglethorn',(146,158,86)),('.tileset',(190,168,122))]
+# Outland and Northrend: the land's own tint, by texture folder or name (mixed with the colour above)
+TINT=[('shadowmoon',(74,84,66)),('expansion01.hellfire|tileset.outland.',(190,92,58)),('netherstorm',(170,128,176)),('zang',(112,150,150)),('blade',(176,128,98)),('bonewaste|bonedust',(226,214,190)),('nagrand',(150,176,82)),('terok',(118,138,96)),('icecrown|icecrownglacier',(196,206,218)),('grizzly',(140,140,82)),('howling|fjord',(150,152,92)),('dragonblight',(226,230,232)),('borean|tundra',(188,172,116)),('sholazar',(112,156,70)),('zuldrak|zul_drak',(180,180,160)),('stormpeaks|storm_peaks',(216,222,230)),('crystalsong',(178,150,190))]
 def paint(m):
-    D=np.load(f'out/{m}.npz');H=D['H'];h,w=H.shape;y0,x0=D['org'];C=casc.Casc();G=D['G'];o=np.load(f'out/{m}.walk.npy');FL=np.load(f'out/{m}.floor.npy',mmap_mode='r')
+    D=np.load(f'out/{m}.npz');H=D['H'];h,w=H.shape;y0,x0=D['org'];G=D['G'];o=np.load(f'out/{m}.walk.npy');FL=np.load(f'out/{m}.floor.npy',mmap_mode='r')
     has=np.kron(D['HAS'],np.ones((128,128),bool))[:h,:w] if D['HAS'].shape[0]*128==h else H>-9000
     ids=np.unique(G);lut=np.zeros((int(ids.max())+1 if ids.max()<5e7 else 1,3),'f4')
     ok=0
     for i in ids:
         f=NM.get(int(i),'') if i else '';n=f.split('/')[-1];c=next((c for r,c in PAL if re.search(r,n)),None) or next((c for r,c in PAL if re.search(r,f)),None);ok+=c is not None
+        k=next((k for r,k in TINT if re.search(r,f)),None) if m in F.WEB else None
+        if k is not None:c=tuple(.22*a+.78*b for a,b in zip(c or k,k))
         lut[i]=c if c is not None else (1,2,3)
     print('ground textures with a colour',ok,'of',len(ids))
     hole=np.isin(G,ids[(lut[ids]==(1,2,3)).all(1)])
@@ -48,13 +52,18 @@ def paint(m):
     W=D['W'];wet=(W>H+.3)|~has
     if m==2991:
         play=nd.distance_transform_edt(~nd.binary_fill_holes(nd.binary_closing(np.pad(o>0,40),iterations=30))[40:-40,40:-40])<14;has&=play;wet|=~play
+    void=None
+    if m==530:   # Outland hangs in the void
+        void=(H<-60)|~has;void|=nd.binary_dilation(void&(nd.gaussian_filter(void.astype('f4'),6)>.5),iterations=3);void&=~(o>0);l_,_=nd.label(~void);s_=np.bincount(l_.ravel());void|=s_[l_]<2500;has&=~void;wet|=void
     dep=np.where(has,np.clip((W-H)/45,0,1),1.)[...,None];import csv
-    hot=np.isin(D['LT'],[int(r['ID']) for r in csv.DictReader(open('liquid.csv',encoding='utf-8')) if r['SoundBank']=='2'])&wet&has
+    hot=np.isin(D['LT'],[int(r['ID']) for r in csv.DictReader(open(F.table('liquid',m),encoding='utf-8')) if r['SoundBank']=='2'])&wet&has
     dep=nd.gaussian_filter(dep[...,0],3)[...,None];sea=np.array([143,186,180.])*(1-dep)+np.array([84,136,146.])*dep;sea=np.where(hot[...,None],np.array([206,92,38.]),sea);a=nd.gaussian_filter(wet.astype('f4'),.6)[...,None];col=col*(1-a)+sea*a
-    solid=nd.binary_opening(~wet,iterations=4);stray=~wet&(nd.distance_transform_edt(~solid)>60);wet|=stray;col[stray]=(84,136,146)
+    if void is not None:
+        f_=nd.distance_transform_edt(void);n_=nd.gaussian_filter(np.random.default_rng(3).normal(size=void.shape),14);n_/=np.abs(n_).max();v_=np.array([72,54,92.])*(1+.45*n_[...,None])*np.clip(1.15-f_/500,.55,1)[...,None];a=nd.gaussian_filter(void.astype('f4'),.8)[...,None];col=col*(1-a)+v_*a
+    solid=nd.binary_opening(~wet,iterations=4);stray=~wet&(nd.distance_transform_edt(~solid)>60);wet|=stray;col[stray]=(84,136,146) if void is None else (58,44,76)
     big=nd.binary_opening(wet,iterations=2);d=nd.distance_transform_edt(wet);shore=nd.gaussian_filter((big^nd.binary_erosion(big)).astype('f4'),.7)[...,None];col=col*(1-shore*.75)+np.array([70,50,30.])*shore*.75
     far=nd.distance_transform_edt(~nd.binary_dilation(~wet,iterations=1));  # old-map ripple lines along the coast
-    for k,s in((9,.30),(18,.20),(30,.12)):r_=(np.abs(far-k)<.8)&wet;col[r_]=col[r_]*(1-s)+np.array([40,80,90.])*s
+    for k,s in() if void is not None else ((9,.30),(18,.20),(30,.12)):r_=(np.abs(far-k)<.8)&wet;col[r_]=col[r_]*(1-s)+np.array([40,80,90.])*s
     top=FL[...,0].copy()
     for k in range(1,FL.shape[2]):v=FL[...,k];top=np.fmax(top,v)
     bld=np.nan_to_num(top-np.maximum(H,np.where(W>H,W,H)),nan=-99)>1.2;bld=nd.binary_opening(bld,iterations=1)|(bld&(o==4));floor=(o==4)&~bld
@@ -70,8 +79,14 @@ def tiles(m):
         if z<2:q=q.filter(ImageFilter.UnsharpMask(1,60,2))
         for a in range(0,q.height,S):
             for b in range(0,q.width,S):
-                t=Image.new('RGB',(S,S),(84,136,146));t.paste(q.crop((b,a,min(b+S,q.width),min(a+S,q.height))),(0,0))
+                t=Image.new('RGB',(S,S),(84,136,146) if m!=530 else (58,44,76));t.paste(q.crop((b,a,min(b+S,q.width),min(a+S,q.height))),(0,0))
                 if np.asarray(t).std((0,1)).max()<2.5:continue
                 f=f'{OUT}{m}/{z}';os.makedirs(f,exist_ok=True);f+=f'/{a//S}_{b//S}.webp';t.save(f,quality=62,method=5);tot+=os.path.getsize(f);n+=1
     i={'x':round(float(X),1),'y':round(float(Y),1),'w':im.width,'h':im.height,'u':round(U,5)};json.dump(i,open(f'out/{m}.idx.json','w'));print(m,i,n,'tiles',tot//1024,'KB')
-if __name__=='__main__':tiles(int(sys.argv[1]))
+def index():
+    '''maps/index.json : size and tile list of every land'''
+    p=OUT+'index.json';I=json.load(open(p)) if os.path.exists(p) else {}
+    for m in sorted(d for d in os.listdir(OUT) if d.isdigit()):
+        if os.path.exists(f'out/{m}.idx.json'):I[m]=json.load(open(f'out/{m}.idx.json'))|{'t':{z:sorted(f[:-5] for f in os.listdir(f'{OUT}{m}/{z}')) for z in sorted(os.listdir(OUT+m))}}
+    json.dump(I,open(p,'w',newline='\n'),separators=(',',':'));print('index',list(I))
+if __name__=='__main__':index() if sys.argv[1]=='index' else tiles(int(sys.argv[1]))

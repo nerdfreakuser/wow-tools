@@ -1,9 +1,9 @@
 """walk grid -> ground/<map>.bin for the site: 8.3-yard cells, area names and named crossings."""
 import sys,struct,pickle,csv,gzip,json,re,numpy as np
 Z=17066.66667;U=Z/4096;import os;SITE=os.path.normpath(os.path.dirname(os.path.abspath(__file__))+'/../..')+'/';OD=os.environ.get('OD','out');OUT=SITE+'ground/' if OD=='out' else OD+'/'
-import fetch as F
+import fetch as F,lands as LD
 AR={}
-_,_,_,NM=pickle.load(open('use.pkl','rb'))
+NM=pickle.load(open('names.pkl','rb'))
 WALL=3
 def grid(m):
     o=np.load(f'{OD}/{m}.walk.npy')
@@ -35,7 +35,16 @@ def grid(m):
             for i,j in P:
                 if not g[i//2,j//2]:g[i//2,j//2]=2;n+=1
         print('carved',n)
-    g=stitch(o,g,Zf);land=stitch(np.where(o==1,0,o),np.where(g==1,0,g),Zf);return np.where(land>0,land,g)
+    g=pieces(o,g,Zf);land=pieces(np.where(o==1,0,o),np.where(g==1,0,g),Zf);return np.where(land>0,land,g)
+def pieces(o,g,Zf):
+    '''stitch every separate piece of land (the Shadowlands are islands), not only the biggest'''
+    from scipy import ndimage as nd
+    l,n=nd.label(o>0);z=np.bincount(l.ravel());z[0]=0;big=z.argmax();g=stitch(o,g,Zf);sl=nd.find_objects(l)
+    for k in np.where(z>=4000)[0]:
+        if k==big:continue
+        a,b=[slice(q.start//2*2,(q.stop+1)//2*2) for q in sl[k-1]];c=(slice(a.start//2,a.stop//2),slice(b.start//2,b.stop//2))
+        me=l[a,b]==k;mine=me.reshape(me.shape[0]//2,2,-1,2).any((1,3));r=stitch(np.where(me,o[a,b],0),np.where(mine,g[c],0),Zf[a,b]);g[c]=np.where(mine,r,g[c])
+    return g
 def stitch(o,g,Zf):
     '''shrinking the grid closes some narrow passes and doorways: reopen the ones that are open at full detail'''
     from scipy import ndimage as nd
@@ -77,7 +86,8 @@ def stitch(o,g,Zf):
                 did+=1;tot+=len(set(best))
                 if z[k]>5000 or len(best)>60:print('reopened: area of',z[k],'cells, by',len(set(best)),'cells')
         if not did:break
-    print('stitched cells',tot);return g
+    if tot:print('stitched cells',tot)
+    return g
 # passages known to be open in the game that the models leave a small gap in: map, one side, other side
 JOIN=[(1,(2010,-760),(1480,-600)),(1,(-4650,-1834),(-4701,-1849)),(1,(-5386,-2480),(-5376,-2545)),(1,(-1270,170),(-1325,205)),(1,(-1050,-190),(-1060,-240)),(0,(1733,512),(1640,505))]
 # Howling Fjord's lifts: foot, top
@@ -85,6 +95,9 @@ LIFTS=JOIN[1:5]+[(571,(1694,-5819),(1681,-5823)),(571,(406,-6185),(423,-6181)),(
 JOIN+=LIFTS[4:]
 # the Mists continents: Timbermaw Hold's Moonglade door, the gate from Tanaris to Uldum, Dun Algaz, the way out of New Tinkertown
 JOIN+=[(100,(-4420,-2662),(-4320,-2662)),(100,(-5321,-45),(-5321,-80)),(101,(-8929,-1965),(-8929,-1905)),(101,(7400,-2196),(7340,-2196))]
+# Retail: the great stairs of Dazar'alor, the Central Encampment's ramp in the Emerald Dream
+JOIN+=[(200,(-4420,-2662),(-4320,-2662)),(200,(-5321,-45),(-5321,-80)),(201,(-8929,-1965),(-8929,-1905)),(201,(7400,-2196),(7340,-2196))]
+JOIN+=[(1642,(-1000,829),(-970,829)),(2548,(-1454,7590),(-1454,7618)),(2444,(2354,2571),(2338,2554))]
 def join(m,g):
     import heapq
     y0,x0=np.load(f'out/{m}.npz')['org']
@@ -131,7 +144,7 @@ def main(m):
     for mm,a,b in LIFTS:
         if mm==m:sp.append(['the lift','lift',(a[0]+b[0])//2,(a[1]+b[1])//2,30])
     h,w=g.shape;f=g.ravel();pk=(f[0::4]|f[1::4]<<2|f[2::4]<<4|f[3::4]<<6).astype('u1')
-    j=json.dumps(dict(m=m%100 if m in(100,101) else m,x0=round(float(X),2),y0=round(float(Y),2),cell=2*U,w=w,h=h,areas=areas,spans=sp),ensure_ascii=False,separators=(',',':')).encode()
+    j=json.dumps(dict(m=LD.game(m),x0=round(float(X),2),y0=round(float(Y),2),cell=2*U,w=w,h=h,areas=areas,spans=sp),ensure_ascii=False,separators=(',',':')).encode()
     b=gzip.compress(struct.pack('<I',len(j))+j+pk.tobytes()+lut[A].tobytes(),9,mtime=0);open(f'{OUT}{m}.bin','wb').write(b)
     print(m,'grid',g.shape,'cells',np.bincount(f,minlength=4),'areas',len(areas),'spans',len(sp),'KB',len(b)//1024)
 for m in map(int,sys.argv[1:]):main(m)

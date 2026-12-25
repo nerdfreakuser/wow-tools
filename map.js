@@ -5,22 +5,22 @@ class RealMap {
     this.have = Object.fromEntries(Object.entries(tiles.t).map(([z, l]) => [z, new Set(l)]));
     const name = o.W.continent(g.pts[0]);
     el.innerHTML = `<svg tabindex="0" role="application" aria-label="Map of ${o.esc(name)} with the route drawn on it. Arrow keys move it, plus and minus zoom."><g class="pics"></g><g class="over"></g></svg><h3>${o.esc(name)}</h3><div class="zoom"><button type="button" data-z="in" aria-label="Zoom in">+</button><button type="button" data-z="out" aria-label="Zoom out">−</button><button type="button" data-z="all">Whole route</button></div><p class="lost" role="status"></p>`;
-    this.svg = el.querySelector('svg'); this.P = el.querySelector('.pics'); this.O = el.querySelector('.over');
+    this.svg = el.querySelector('svg'); if (tiles.bg) this.svg.style.background = tiles.bg; this.P = el.querySelector('.pics'); this.O = el.querySelector('.over');
     this.w = el.clientWidth || 600; this.h = el.clientHeight || 400; this.whole(); this.events();
-    new ResizeObserver(() => { if (!el.isConnected || !el.clientWidth || el.clientWidth === this.w) return; this.w = el.clientWidth; this.h = el.clientHeight; this.draw(); }).observe(el);
+    new ResizeObserver(() => { if (!el.isConnected || !el.clientWidth || el.clientWidth === this.w) return; this.w = el.clientWidth; this.h = el.clientHeight; this.moved ? this.draw() : this.whole(); }).observe(el);
   }
   px(x, y) { return [this.w / 2 - (y - this.cy) * this.s, this.h / 2 - (x - this.cx) * this.s]; }
   fit(p, min = 700) {
     let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const [x, y] of p) { a = Math.min(a, x); b = Math.max(b, x); c = Math.min(c, y); d = Math.max(d, y); }
     this.s = Math.min(this.w * .78 / Math.max(d - c, min), this.h * .68 / Math.max(b - a, min)); this.cx = (a + b) / 2; this.cy = (c + d) / 2; this.draw();
   }
-  whole() { this.step = this.leg = null; const p = this.g.pts.map(q => [q.x, q.y]); for (const l of this.g.lines) if (l[3]?.real) p.push(...l[3].real.pts); this.fit(p, 1500); }
-  look(s, leg) { this.step = s; this.leg = leg == null ? null : +leg; const d = this.leg == null ? null : s.real.steps[this.leg]; this.fit(d ? s.real.run.slice(d.from, d.to + 1).map(q => [q.x, q.y]) : s.real.pts, d ? 260 : 400); }
+  whole() { this.moved = false; this.step = this.leg = null; const p = this.g.pts.map(q => [q.x, q.y]); for (const l of this.g.lines) if (l[3]?.real) p.push(...l[3].real.pts); this.fit(p, 1500); }
+  look(s, leg) { this.moved = true; this.step = s; this.leg = leg == null ? null : +leg; const d = this.leg == null ? null : s.real.steps[this.leg]; this.fit(d ? s.real.run.slice(d.from, d.to + 1).map(q => [q.x, q.y]) : s.real.pts, d ? 260 : 400); }
   zoom(f, X = this.w / 2, Y = this.h / 2) {
     const x = this.cx - (Y - this.h / 2) / this.s, y = this.cy - (X - this.w / 2) / this.s, s = Math.max(Math.min(this.w / this.T.w, this.h / this.T.h) / this.T.u * .9, Math.min(1.3, this.s * f));
-    this.s = s; this.cx = x + (Y - this.h / 2) / s; this.cy = y + (X - this.w / 2) / s; this.draw();
+    this.moved = true; this.s = s; this.cx = x + (Y - this.h / 2) / s; this.cy = y + (X - this.w / 2) / s; this.draw();
   }
-  move(dx, dy) { this.cy += dx / this.s; this.cx += dy / this.s; this.draw(); }
+  move(dx, dy) { this.moved = true; this.cy += dx / this.s; this.cx += dy / this.s; this.draw(); }
   draw() {
     const T = this.T; this.cx = Math.max(T.x - T.h * T.u, Math.min(T.x, this.cx)); this.cy = Math.max(T.y - T.w * T.u, Math.min(T.y, this.cy));
     if (!this.busy) { this.busy = true; requestAnimationFrame(() => { this.busy = false; this.paint(); }); }
@@ -46,7 +46,7 @@ class RealMap {
     this.tell(); this.O.innerHTML = this.over();
   }
   over() {
-    const { o, g, w, h, s } = this, { W, r, a, b, esc } = o, f = n => n.toFixed(1), at = p => this.px(p.x, p.y), seen = ([x, y], m = 0) => x > -m && x < w + m && y > -m && y < h + m, here = p => p && p.m === g.m && W.region(p.m, p.x, p.y) === g.k;
+    const { o, g, w, h, s } = this, { W, r, a, b, esc } = o, f = n => n.toFixed(1), at = p => this.px(p.x, p.y), seen = ([x, y], m = 0) => x > -m && x < w + m && y > -m && y < h + m, here = p => p && p.m === g.m && W.sheet(p.m, p.x, p.y) === g.k;
     const boxes = [], text = ([x, y], t, size, fill, halo, force, weight = 700) => { const tw = t.length * size * .5, L = Math.max(4, Math.min(w - tw - 4, x - tw / 2)); y = Math.max(size + (L < 230 ? 36 : 2), Math.min(h - 6, y)); const B = [L - 3, y - size, L + tw + 3, y + 5]; if (!force && boxes.some(q => B[0] < q[2] && B[2] > q[0] && B[1] < q[3] && B[3] > q[1])) return ''; boxes.push(B); return `<text x="${f(L)}" y="${f(y)}" font-size="${size}" font-weight="${weight}" fill="${fill}" stroke="${halo}" stroke-width="4">${esc(t)}</text>`; };
     let out = '', marks = '', names = ''; const drawn = new Set();
     for (const [p, q, k, st] of g.lines) {
@@ -62,8 +62,8 @@ class RealMap {
     // numbers where each written direction ends
     const L = this.step?.real?.steps; if (L) L.forEach((d, i) => { if (i === L.length - 1 && this.leg !== i) return; const q = at(d); if (!seen(q)) return; const on = this.leg === i; marks += `<g><circle cx="${f(q[0])}" cy="${f(q[1])}" r="11" fill="${on ? '#b3210f' : '#2a1509'}" stroke="#ffd977" stroke-width="2"/><text x="${f(q[0])}" y="${f(q[1] + 5)}" text-anchor="middle" font-size="14" font-weight="800" fill="#fff3cf">${i + 1}</text></g>`; });
     let places = '';
-    if (s > .055) for (const p of W.places) if (p.m === g.m && p.k !== 'z' && (p.k !== 'd' || s > .1)) { const q = at(p); if (seen(q, -14) && p.name !== a?.name && p.name !== b?.name) places += text(q, p.name, 14, '#3b2509', '#f3e2b4', false); }
-    const zones = W.zones.filter(z => z[1] === g.m && z[0] !== a?.name && z[0] !== b?.name).map(z => { const q = this.px((z[2] + z[4]) / 2, (z[3] + z[5]) / 2); return seen(q, -20) ? text(q, z[0], s > .055 ? 19 : 14, '#4a3208', '#f6e7bf', false, 800) : ''; }).join('');
+    if (s > .055) for (const p of W.places) if (p.m === g.m && p.k !== 'z' && W.sheet(p.m, p.x, p.y) === g.k && (p.k !== 'd' || s > .1)) { const q = at(p); if (seen(q, -14) && p.name !== a?.name && p.name !== b?.name) places += text(q, p.name, 14, '#3b2509', '#f3e2b4', false); }
+    const zones = W.zones.filter(z => z[1] === g.m && W.sheet(z[1], (z[2] + z[4]) / 2, (z[3] + z[5]) / 2) === g.k && z[0] !== a?.name && z[0] !== b?.name).map(z => { const q = this.px((z[2] + z[4]) / 2, (z[3] + z[5]) / 2); return seen(q, -20) ? text(q, z[0], s > .055 ? 19 : 14, '#4a3208', '#f6e7bf', false, 800) : ''; }).join('');
     return `<g opacity=".95">${zones}${places}</g><g fill="none" stroke-linecap="round" stroke-linejoin="round">${out}</g>${marks}${names}`;
   }
   events() {

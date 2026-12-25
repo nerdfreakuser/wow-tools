@@ -33,7 +33,8 @@ for (let i = 0; i < args.length; i++) {
 const v = (o.version || '').toLowerCase(), V = Object.hasOwn(P.VERSIONS, v) && P.VERSIONS[v];
 if (!V) stop('Give --version: ' + Object.keys(P.VERSIONS).join(', '));
 const W = new P.World(v, JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', v + '.json'), 'utf8')));
-W.ground = Object.fromEntries((Ground.LANDS[v] || []).filter(m => fs.existsSync(path.join(__dirname, '..', 'ground', Ground.file(v, m) + '.bin'))).map(m => [m, new Ground(zlib.gunzipSync(fs.readFileSync(path.join(__dirname, '..', 'ground', Ground.file(v, m) + '.bin')))).as(v)]));
+// each land's ground is read the first time a route touches it
+W.ground = {}; for (const f of P.LANDS[v]) { const file = path.join(__dirname, '..', 'ground', f + '.bin'); let g; if (fs.existsSync(file)) Object.defineProperty(W.ground, f, { get: () => g ??= new Ground(zlib.gunzipSync(fs.readFileSync(file))).as(v) }); }
 const KIND = { c: 'city', z: 'zone', t: 'place', d: 'dungeon or raid', x: 'map coordinates' };
 const show = p => `${p.name} (${KIND[p.k]}, ${W.where(p)})`;
 if (o.find) { const r = W.search(o.find); console.log(r.length ? r.map(show).join('\n') : `Nothing in ${V.name} matches "${o.find}".`); process.exit(); }

@@ -1,6 +1,6 @@
 """out/<map>.npz + building shapes -> out/<map>.walk.npy : 0 blocked, 1 swim, 2 open ground, 3 road or floor (4.17-yard grid).
 Flood-fills from known towns, so a cell only counts if you can really get to it on foot."""
-import os,sys,struct,pickle,time,json,numpy as np,fetch as F,numba as nb
+import os,sys,struct,pickle,time,json,numpy as np,fetch as F,lands as LD,numba as nb
 Z=17066.66667;U=Z/4096   # one cell
 def mat(rx,ry,rz):
     a,b,c=np.radians([rx,ry+180,rz]);ca,sa,cb,sb,cc,sc=np.cos(a),np.sin(a),np.cos(b),np.sin(b),np.cos(c),np.sin(c)
@@ -86,7 +86,7 @@ def raster(T,FL,WL,H,x0,y0,walls):
                     i=int(np.floor(px0+(j-py0)/(py1-py0)*(px1-px0)))
                     if 0<=i<h and 0<=j<w:WL[i,j,1]|=bit
 @nb.njit(cache=False)
-def flood(H,S,W,BAD,R,HO,FL,WL,seeds,st):
+def flood(H,S,W,BAD,R,HO,FL,WL,seeds,st,inside):
     h,w=H.shape;K=FL.shape[2];seen=np.zeros((h,w,K+1),nb.b1);out=np.zeros((h,w),np.uint8);near=np.zeros((h,w),np.uint8);zl=np.full((h,w),np.float32(np.nan));zh=np.full((h,w),np.float32(np.nan));wt=np.zeros((h,w),np.bool_);kh=np.zeros((h,w),np.uint8)
     def z_of(i,j,k):
         # height a character stands at on this layer, or nan
@@ -112,8 +112,8 @@ def flood(H,S,W,BAD,R,HO,FL,WL,seeds,st):
                     z=z_of(i,j,k)
                     if np.isnan(z):continue
                     
-                    if k>0:continue
-                    d=(i-s[0])**2+(j-s[1])**2
+                    if k>0 and not inside:continue
+                    d=(i-s[0])**2+(j-s[1])**2+(400 if k else 0)
                     if d<bd:bd=d;best=(i,j,k)
         if best[0]>=0 and not seen[best]:seen[best]=True;Q[n]=best;n+=1
     while a<n:
@@ -156,10 +156,18 @@ if __name__=='__main__':
     from scipy import ndimage as nd
     FL=np.full(H.shape+(8,),np.nan,'f4');WL=np.zeros(H.shape+(2,),'u8');n=0;HO=D['HO'].copy()
     if m==530:HO|=H<-400   # the void under Outland
-    L=list(objects(C,m));L.sort(key=lambda o:-len(o[2])*o[0])
+    if m==1669:   # Argus: whole squares of dead flat filler ground, with the real land standing on them
+        c=H.reshape(H.shape[0]//8,8,-1,8);f=np.ptp(c,axis=(1,3))<.05;HO|=np.kron(nd.binary_opening(f,np.ones((3,3))),np.ones((8,8),bool))
+    if m==533:H[:]=0;D={k:D[k] for k in D};D['S'][:]=0   # people swim over Vashj'ir's ridges
+    L=list(objects(C,m))
+    if m in LD.CAVE|LD.VOID:
+        NM=pickle.load(open('names.pkl','rb'))
+        def over(T):c=T.mean(1);return float(np.median(c[:,2]-H[np.clip(((X0-c[:,0])/U).astype(int),0,H.shape[0]-1),np.clip(((Y0-c[:,1])/U).astype(int),0,H.shape[1]-1)])) if len(T) else 0
+        k=len(L);L=[o for o in L if not('nocollision' in NM.get(o[1][0],'') or m==1669 and 'collisionwall' in NM.get(o[1][0],'') or o[0] and LD.roof(m,NM.get(o[1][0],'').split('/')[-1],o[2],over(o[2])))];print('roofs left off',k-len(L))
+    L.sort(key=lambda o:-len(o[2])*o[0])
     for w,q,T in L:
         raster(T,FL,WL,H,X0,Y0,w);n+=1
-        if w and max(q[11]-q[8],q[13]-q[10])>560 and len(T)>45000 and (m,q[0])!=(101,323174):   # a city: the ground beneath it is only a filler (not in Cataclysm's Orgrimmar)
+        if w and max(q[11]-q[8],q[13]-q[10])>560 and len(T)>45000 and (m%100,q[0])!=(1,323174):   # a city: the ground beneath it is only a filler (not in Cataclysm's Orgrimmar)
             i0,i1=[int(np.clip((X0-v)/U,0,H.shape[0])) for v in(T[...,0].max(),T[...,0].min())];j0,j1=[int(np.clip((Y0-v)/U,0,H.shape[1])) for v in(T[...,1].max(),T[...,1].min())]
             f=np.pad(~np.isnan(FL[i0:i1,j0:j1,0]),16);f=nd.binary_fill_holes(nd.binary_closing(f,np.ones((3,3)),iterations=8))[16:-16,16:-16];
             h=H[i0:i1,j0:j1];has=~np.isnan(FL[i0:i1,j0:j1,0]);step=np.zeros_like(f)
@@ -168,10 +176,20 @@ if __name__=='__main__':
                     step|=(np.abs(np.roll(FL[i0:i1,j0:j1],(a,b),(0,1))-h[...,None])<3.5).any(2)
             f&=~step;HO[i0:i1,j0:j1]|=f;print('city',q[0],round(Z-q[4]),round(Z-q[2]),int(f.sum()))
     print('objects',n,'floor cells',int((~np.isnan(FL[...,0])).sum()),round(time.time()-t),'s',flush=True)
-    d=json.load(open(os.path.dirname(os.path.abspath(__file__))+'/../../data/'+('mop' if m in(100,101) else 'wrath' if m in F.WEB else 'forever')+'.json'));P=[(int((X0-p[3])/U),int((Y0-p[4])/U)) for p in d['pts'] if p[2]==(m-100 if m in(100,101) else m) and p[1] in 'wftd' and ' - ' not in p[0]]
-    P=np.array([p for p in P if 0<=p[0]<H.shape[0] and 0<=p[1]<H.shape[1] and np.isnan(FL[max(0,p[0]-6):p[0]+7,max(0,p[1]-6):p[1]+7]).mean()>.985],'i8')
+    d=LD.data(m);P=[(int((X0-p[3])/U),int((Y0-p[4])/U)) for p in d['pts'] if p[2]==LD.game(m) and p[1] in ('wftdl' if m in LD.NEW else 'wftd') and ' - ' not in p[0]]
+    if m==1669:P+=[(int((X0-x)/U),int((Y0-y)/U)) for x,y in((-2923,9579),(-2700,9000),(-3100,9250),(-2600,9400))]   # Antoran Wastes has no stop on solid ground
+    P=[p for p in P if 0<=p[0]<H.shape[0] and 0<=p[1]<H.shape[1]];A=P
+    P=np.array([p for p in P if 0<=p[0]<H.shape[0] and 0<=p[1]<H.shape[1] and np.isnan(FL[max(0,p[0]-6):p[0]+7,max(0,p[1]-6):p[1]+7]).mean()>.985],'i8').reshape(-1,2)
+    inside=len(P)<max(1,len(A)*.3)   # a land that is mostly buildings or cave floors: start from those too
+    if inside:P=np.array(A,'i8')
+    print('starting points',len(P),'inside' if inside else '')
     BAD=np.isin(D['LT'],list(lava(m)))
-    o,near,zl,zh,wt,kh=flood(H,D['S'].astype('f8'),D['W'].astype('f8'),BAD,D['R'].astype('f8'),HO,FL,WL,P,ST)
+    o,near,zl,zh,wt,kh=flood(H,D['S'].astype('f8'),D['W'].astype('f8'),BAD,D['R'].astype('f8'),HO,FL,WL,P,ST,inside)
+    if m in LD.NEW and not inside:   # stops among buildings whose whole zone was never reached: start there too
+        X=[p for p in A if not (o[max(0,p[0]-15):p[0]+16,max(0,p[1]-15):p[1]+16]>0).any() and np.isnan(FL[max(0,p[0]-6):p[0]+7,max(0,p[1]-6):p[1]+7]).mean()>.8]
+        if X:print('also starting from',len(X));o,near,zl,zh,wt,kh=flood(H,D['S'].astype('f8'),D['W'].astype('f8'),BAD,D['R'].astype('f8'),HO,FL,WL,np.vstack([P,np.array(X,'i8')]),ST,inside)
+    if m in LD.NEW and (o>0).sum()<20000 and not inside:
+        print('only',int((o>0).sum()),'cells: starting inside instead');o,near,zl,zh,wt,kh=flood(H,D['S'].astype('f8'),D['W'].astype('f8'),BAD,D['R'].astype('f8'),HO,FL,WL,np.array(A,'i8'),ST,True)
     np.save(f'{OD}/{m}.walk.npy',o);(OD=='out') and np.save(f'out/{m}.floor.npy',FL);np.save(f'{OD}/{m}.near.npy',near);city=HO&~D['HO'];zz=np.where(wt|((zh-zl>5)&(kh==0)&nd.binary_dilation(D['R']>.35,iterations=2))|((zh-zl>12)&(kh>0)&~nd.binary_dilation(city,iterations=4)),zh,zl);o[(wt)&(zh-zl>3)&(o==1)]=2;np.save(f'{OD}/{m}.z.npy',zz);np.save(f'{OD}/{m}.wl.npy',WL);np.save(f'{OD}/{m}.ho.npy',HO);np.save(f'{OD}/{m}.bad.npy',BAD);print('cells',np.bincount(o.ravel(),minlength=5),round(time.time()-t),'s')
     from PIL import Image
     c=np.array([[40,30,25],[70,130,170],[225,205,150],[200,60,30],[120,60,160]],'u1')[o];Image.fromarray(c[::4,::4]).save(f'out/w{m}.png')

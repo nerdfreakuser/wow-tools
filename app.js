@@ -31,10 +31,10 @@ async function world(v) {
 const unzip = async r => new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 // real ground for the walking parts; without it the planner still works, with plain maps and estimates
 async function ground(ms) {
-  tiles ??= await fetch('maps/index.json?v=4').then(r => r.ok ? r.json() : null).catch(() => null);
-  await Promise.all(ms.map(m => Ground.file(st.v, m)).filter(m => !tiles || tiles[m]).map(async m => { try { grounds[m] ??= fetch(`ground/${m}.bin?v=2`).then(r => { if (!r.ok) throw 0; return unzip(r); }).then(b => new Ground(b)); grounds[m] = await grounds[m]; } catch { delete grounds[m]; } }));
+  tiles ??= await fetch('maps/index.json?v=5').then(r => r.ok ? r.json() : null).catch(() => null);
+  await Promise.all(ms.filter(m => !tiles || tiles[m]).map(async m => { try { grounds[m] ??= fetch(`ground/${m}.bin?v=2`).then(r => { if (!r.ok) throw 0; return unzip(r); }).then(b => new Ground(b)); grounds[m] = await grounds[m]; } catch { delete grounds[m]; } }));
 }
-const hasTiles = g => tiles && tiles[Ground.file(st.v, g.m)] && Ground.covers(st.v, g.m, g.pts[0].x, g.pts[0].y);
+const land = g => W.landOf(g.m, g.pts[0].x, g.pts[0].y), hasTiles = g => tiles && tiles[land(g)] && Ground.LANDS[st.v].includes(land(g));
 function controls() {
   $('versions').querySelectorAll('input').forEach(i => i.checked = i.value === st.v);
   $('side-' + st.side).checked = true; $('level').value = st.level; $('level').max = VERSIONS[st.v].max;
@@ -59,8 +59,11 @@ async function run() {
   controls(); save(); chips(); routes = []; sel = 0;
   if (!a || !b) { $('tabs').innerHTML = $('maps').innerHTML = ''; const m = !a && st.from ? ['from', a] : !b && st.to ? ['to', b] : null; $('log').innerHTML = m ? `<h2 class="sum">Can’t find “${esc(st[m[0]])}”</h2><p>${VERSIONS[st.v].name} has no place with that name. Try the zone instead, or pick another version.</p>` : '<h2 class="sum">Where to?</h2><p>Fill in both places to see the route.</p>'; drawMaps(null, a, b); return; }
   const o = { side: st.side, level: st.level, mount: st.mount, cls: st.cls, pref: st.pref, dala: st.dala, noTaxi: !!st.nofp, hearth: h, avoid: new Set(st.avoid.filter(x => x.v === st.v).map(x => x.id)) };
-  await ground(Ground.LANDS[st.v] || []); if (my !== job) return;
-  const gr = W.ground = Object.fromEntries((Ground.LANDS[st.v] || []).map(m => [m, grounds[Ground.file(st.v, m)]]).filter(q => q[1]).map(([m, q]) => [m, q.as(st.v)])), rs = W.plan(a, b, o);
+  const w = W, stand = () => w.ground = Object.fromEntries(Ground.LANDS[w.v].filter(f => grounds[f]?.as).map(f => [f, grounds[f].as(w.v)]));
+  await ground(w.needs(a, b, o)); if (my !== job) return;
+  stand(); const rs = w.plan(a, b, o);
+  await ground(w.lands(rs.flatMap(r => r.steps).filter(s => s.k === 'walk').map(s => [s.from.m, s.from.x, s.from.y]))); if (my !== job) return;
+  const gr = stand();
   const main = rs[0]; Ground.refine(W, rs, gr, { level: st.level, speed: (MOUNTS[st.mount] || MOUNTS.foot)[1], pref: st.pref });
   if (main && rs[0] !== main) { main.label = 'Another way'; }
   routes = rs; routes.a = a; routes.b = b; show();
@@ -93,34 +96,34 @@ function show() {
 const needsFlying = (a, b) => !(MOUNTS[st.mount] || MOUNTS.foot)[2] && ['tbc', 'wrath', 'mop'].includes(st.v) && !!W.route(a, b, { side: st.side, level: 80, mount: 'f280', cls: st.cls, pref: 'fast', avoid: new Set() });
 function drawMaps(r, a, b) {
   const segs = {}, order = [], add = (m, k) => { if (!segs[k]) { segs[k] = { m, pts: [], lines: [], k }; order.push(k); } return segs[k]; };
-  const key = p => W.region(p.m, p.x, p.y);
+  const key = p => W.sheet(p.m, p.x, p.y);
   if (r) for (const s of r.steps) { let prev = null; s.path.forEach(p => { const g = add(p.m, key(p)); g.pts.push(p); if (prev && key(prev) === key(p) && s.k !== 'tele') g.lines.push([prev, p, s.k, s]); prev = p; }); }
   else for (const p of [a, b]) if (p) add(p.m, key(p)).pts.push(p);
   const last = order.length - 1; const seen = new Set();
   const span = g => { const X = g.pts.map(p => p.x), Y = g.pts.map(p => p.y); return Math.max(Math.max(...X) - Math.min(...X), Math.max(...Y) - Math.min(...Y)); };
   let list = order.map(k => segs[k]); if (list.length > 2) list = list.filter((g, i) => i === 0 || i === last || span(g) > 700).slice(0, 5);
   live.length = 0; $('maps').innerHTML = list.map((g, i) => hasTiles(g) ? `<div class="map real" data-n="${i}" style="aspect-ratio:600/${list.length > 2 ? 330 : list.length > 1 ? 400 : 620}"></div>` : map(g, a, b, r, list.length)).join('');
-  list.forEach((g, i) => { if (hasTiles(g)) live.push(new RealMap($('maps').querySelector(`[data-n="${i}"]`), tiles[Ground.file(st.v, g.m)], g, { file: Ground.file(st.v, g.m), W, a, b, r, side: st.side, esc })); });
+  list.forEach((g, i) => { if (hasTiles(g)) live.push(new RealMap($('maps').querySelector(`[data-n="${i}"]`), tiles[land(g)], g, { file: land(g), W, a, b, r, side: st.side, esc })); });
 }
 function map(g, a, b, r, n) {
   const w = 600, h = n > 2 ? 270 : n > 1 ? 340 : 560;
   const X = g.pts.map(p => p.x), Y = g.pts.map(p => p.y); let x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y);
   const sc = Math.min(w * .72 / Math.max(y1 - y0, 1600), h * .6 / Math.max(x1 - x0, 1600)), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
   const px = y => w / 2 - (y - cy) * sc, py = x => h / 2 + 10 - (x - cx) * sc, inV = (x, y, m = 60) => x > -m && x < w + m && y > -m && y < h + m;
-  const all = W.pts.filter(p => p[2] === g.m && W.region(p[2], p[3], p[4]) === g.k).map(p => [px(p[4]), py(p[3])]).filter(p => inV(...p, 1300 * sc));
+  const all = W.pts.filter(p => p[2] === g.m && W.sheet(p[2], p[3], p[4]) === g.k).map(p => [px(p[4]), py(p[3])]).filter(p => inV(...p, 1300 * sc));
   const R = Math.max(16, 620 * sc), dots = (rad, c) => `<path d="${all.map(p => `M${p[0].toFixed(0)} ${p[1].toFixed(0)}h.01`).join('')}" stroke="${c}" stroke-width="${(rad * 2).toFixed(0)}" stroke-linecap="round" fill="none"/>`;
-  const fm = W.taxi.filter(t => W.pts[t[0]][2] === g.m && t[0] < t[1]).map(t => { const p = W.pts[t[0]], q = W.pts[t[1]]; return q[2] !== g.m || W.region(p[2], p[3], p[4]) !== g.k || (p[5] !== 'n' && p[5] !== st.side) || (q[5] !== 'n' && q[5] !== st.side) ? '' : `M${px(p[4]).toFixed(0)} ${py(p[3]).toFixed(0)}L${px(q[4]).toFixed(0)} ${py(q[3]).toFixed(0)}`; }).join('');
+  const fm = W.taxi.filter(t => W.pts[t[0]][2] === g.m && t[0] < t[1]).map(t => { const p = W.pts[t[0]], q = W.pts[t[1]]; return q[2] !== g.m || W.sheet(p[2], p[3], p[4]) !== g.k || (p[5] !== 'n' && p[5] !== st.side) || (q[5] !== 'n' && q[5] !== st.side) ? '' : `M${px(p[4]).toFixed(0)} ${py(p[3]).toFixed(0)}L${px(q[4]).toFixed(0)} ${py(q[3]).toFixed(0)}`; }).join('');
   const boxes = []; const label = (x, y, t, size, fill, stroke, force, weight = 700) => { const tw = t.length * size * .5, L = Math.max(4, Math.min(w - tw - 4, x - tw / 2)); y = Math.max(size + (L < 230 ? 36 : 2), Math.min(h - 6, y)); const B = [L - 3, y - size, L + tw + 3, y + 5]; if (!force && boxes.some(q => B[0] < q[2] && B[2] > q[0] && B[1] < q[3] && B[3] > q[1])) return ''; boxes.push(B); return `<text x="${L.toFixed(0)}" y="${y.toFixed(0)}" font-size="${size}" font-weight="${weight}" fill="${fill}" stroke="${stroke}" stroke-width="4">${esc(t)}</text>`; };
-  const marks = [], names = [], done = new Set(); const end = (p, t) => { if (p && p.m === g.m && W.region(p.m, p.x, p.y) === g.k) return [px(p.y), py(p.x), t]; };
+  const marks = [], names = [], done = new Set(); const end = (p, t) => { if (p && p.m === g.m && W.sheet(p.m, p.x, p.y) === g.k) return [px(p.y), py(p.x), t]; };
   const S0 = end(a, a?.name), E0 = r ? (() => { const q = r.steps[r.steps.length - 1]?.to; return q && end(q, b.name); })() : end(b, b?.name);
   for (const [q, c] of [[S0, '#1f7a3a'], [E0, '#b3210f']]) if (q) { marks.push(`<path transform="translate(${q[0].toFixed(1)} ${q[1].toFixed(1)})" d="M0 0C-4-9-11-13-11-21a11 11 0 0 1 22 0C11-13 4-9 0 0z" fill="${c}" stroke="#fff6dc" stroke-width="2.5"/>`); names.push(label(q[0], q[1] + 19, q[2], 18, '#2c1a0c', '#fff3cf', true, 800)); done.add(q[2]); }
   const stops = []; if (r) for (const s of r.steps) for (const p of [s.from, s.to]) if (p.m === g.m && key2(p) === g.k && !'sg'.includes(p.kind)) { const x = px(p.y), y = py(p.x); if (stops.some(q => Math.hypot(q[0] - x, q[1] - y) < 9)) continue; stops.push([x, y]); marks.unshift(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5.5" fill="#fff3cf" stroke="#4a1a08" stroke-width="2.5"/>`); const t = W.label(p, p.kind === 'l'); if (!done.has(t)) { done.add(t); names.push(label(x, y - 11, t, 16, '#2c1a0c', '#fff3cf', false, 700)); } }
-  const zs = W.zones.filter(z => z[1] === g.m && !done.has(z[0])).map(z => { const x = (z[2] + z[4]) / 2, y = (z[3] + z[5]) / 2; return W.region(g.m, x, y) === g.k && inV(px(y), py(x), -20) ? label(px(y), py(x), z[0], 14, '#4e3a16', '#d9c07e', false, 500) : ''; }).join('');
+  const zs = W.zones.filter(z => z[1] === g.m && !done.has(z[0])).map(z => { const x = (z[2] + z[4]) / 2, y = (z[3] + z[5]) / 2; return W.sheet(g.m, x, y) === g.k && inV(px(y), py(x), -20) ? label(px(y), py(x), z[0], 14, '#4e3a16', '#d9c07e', false, 500) : ''; }).join('');
   const route = g.lines.map(([p, q, k]) => { const A = [px(p.y), py(p.x)], B = [px(q.y), py(q.x)], c = k === 'taxi' || k === 'boat' || k === 'zeppelin' || k === 'airship' ? .08 : 0, d = `M${A[0].toFixed(1)} ${A[1].toFixed(1)}Q${((A[0] + B[0]) / 2 + (B[1] - A[1]) * c).toFixed(1)} ${((A[1] + B[1]) / 2 - (B[0] - A[0]) * c).toFixed(1)} ${B[0].toFixed(1)} ${B[1].toFixed(1)}`; return `<path d="${d}" stroke="#3a0d03" stroke-width="8"/><path class="run" d="${d}" stroke="${k === 'walk' || k === 'fly' ? '#fff0b8' : '#ffc02e'}" stroke-width="4"/>`; }).join('');
   const title = W.continent(g.pts[0]);
   return `<div class="map"><svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Map of ${esc(title)} with the route drawn on it">${dots(R + 7, '#7fb0ad')}${dots(R + 2, '#5b431c')}${dots(R, '#cbb06c')}${dots(R * .55, '#d9c07e')}<path d="${fm}" stroke="#7a5a2b" stroke-opacity=".35" fill="none"/>${zs}<g fill="none" stroke-linecap="round">${route}</g>${marks.join('')}${names.join('')}</svg><h3>${esc(title)}</h3></div>`;
 }
-const key2 = p => W.region(p.m, p.x, p.y);
+const key2 = p => W.sheet(p.m, p.x, p.y);
 
 function combo(id) {
   const inp = $(id), ul = $(id + '-list'); let items = [], at = -1;

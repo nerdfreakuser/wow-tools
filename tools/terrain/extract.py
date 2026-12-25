@@ -1,12 +1,12 @@
 """Tiles -> out/<map>.npz : ground height, slope, water, road, texture and area on a 4.17-yard grid, plus object placements."""
-import sys,struct,pickle,re,csv,time,numpy as np,multiprocessing as mp,fetch as F
+import sys,struct,pickle,re,csv,time,numpy as np,multiprocessing as mp,fetch as F,lands as L
 C=None;SMALL=False
-use,wmN,m2N,NM=pickle.load(open('use.pkl','rb'))
+NM=pickle.load(open('names.pkl','rb'))
 ROAD=re.compile(r'road|cobble|brick|path|pav|street|flagstone|trail')
 isroad=lambda i:bool(ROAD.search(NM.get(i,'').split('/')[-1]))
 def init(m):
     global C,SMALL
-    C=F.source(m);w=C.get(F.WDT[m]);SMALL=not next(struct.unpack_from('<I',w,p)[0] for t,p,n in F.chunks(w) if t=='MPHD')&0x84
+    C=F.source(m);w=C.get(L.wdt(m));SMALL=not next(struct.unpack_from('<I',w,p)[0] for t,p,n in F.chunks(w) if t=='MPHD')&0x84
 def alpha(b,p,flags):
     if flags&0x200:
         o=np.zeros(4096,'u1');n=0
@@ -20,7 +20,7 @@ def alpha(b,p,flags):
         q=np.frombuffer(b,'u1',2048,p);return np.stack([q&15,q>>4],1).reshape(64,64)/15.
     return np.frombuffer(b,'u1',4096,p).reshape(64,64)/255.
 def tile(a):
-    (ty,tx),f=a;r=C.get(f[0]);o=C.get(f[1]) or b'';t=C.get(f[3]) or b''
+    (ty,tx),f=a;r=C.get(f[0]) or b'';o=C.get(f[1]) or b'';t=C.get(f[3]) or b''
     H=np.zeros((128,128),'f4');S=np.zeros((128,128),'f4');W=np.full((128,128),-9999,'f4');LT=np.zeros((128,128),'u2')
     R=np.zeros((128,128),'f4');G=np.zeros((128,128),'i4');A=np.zeros((16,16),'i4');HO=np.zeros((128,128),'?')
     mh=None
@@ -67,7 +67,7 @@ def tile(a):
     return ty,tx,H,S,W,LT,R,G,A,HO,wm,mm
 if __name__=='__main__':
     for m in map(int,sys.argv[1:]):
-        init(m);F.get=C.get;P=mp.Pool(5,init,(m,));LQ={int(r['ID']):(r.get('SoundBank'),r.get('Name','')) for r in csv.DictReader(open(F.table('liquid',m),encoding='utf-8'))}
+        init(m);F.get=C.get;P=mp.Pool(4,init,(m,));LQ={int(r['ID']):(r.get('SoundBank'),r.get('Name','')) for r in csv.DictReader(open(F.table('liquid',m),encoding='utf-8'))}
         t0=time.time();T=F.tiles(m);ys=[k[0] for k in T];xs=[k[1] for k in T];y0,x0=min(ys),min(xs);ny,nx=max(ys)-y0+1,max(xs)-x0+1
         sh=(ny*128,nx*128);D=dict(H=np.full(sh,-500,'f4'),S=np.zeros(sh,'f4'),W=np.full(sh,-9999,'f4'),LT=np.zeros(sh,'u2'),R=np.zeros(sh,'f4'),G=np.zeros(sh,'i4'),HO=np.zeros(sh,'?'));A=np.zeros((ny*16,nx*16),'i4');HAS=np.zeros((ny,nx),'?');wm={};mm={}
         for ty,tx,H,S,W,LT,R,G,a,HO,w,d in P.imap_unordered(tile,list(T.items()),4):
@@ -76,5 +76,6 @@ if __name__=='__main__':
             A[i*16:i*16+16,j*16:j*16+16]=a
             for q in w:wm[q[1]]=q
             for q in d:mm[q[1]]=q
+        if m==533:D['W'][:]=-9999;D['HO'][:]=False   # the sea floor of Vashj'ir, without its sea
         np.savez(f'out/{m}.npz',A=A,HAS=HAS,org=np.array([y0,x0]),**D);pickle.dump((list(wm.values()),list(mm.values())),open(f'out/{m}.obj','wb'))
         lt=np.bincount(D['LT'][D['W']>-9000]);print(m,'grid',sh,'org',y0,x0,'wmo',len(wm),'m2',len(mm),'road cells',int((D['R']>.4).sum()),'liquids',[(i,LQ.get(i),int(c)) for i,c in enumerate(lt) if c],round(time.time()-t0),'s',flush=True)

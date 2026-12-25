@@ -18,7 +18,7 @@ class Ground {
   }
   // the ground as version v has it: land that only WoW Forever added is closed in the others
   as(v) {
-    if (v === 'forever' || v === 'mop') return this; if (this.old) return this.old;
+    if (v === 'forever' || v === 'mop' || v === 'retail' || this.m > 1) return this; if (this.old) return this.old;
     const o = this.old = Object.create(this), g = o.g = this.g.slice(), shut = this.areas.map(a => NEW.has(a[0]) || NEW.has(a[1]));
     for (let i = 0; i < g.length; i++) { const k = this.ar[((i / this.w | 0) >> 2) * this.aw + (i % this.w >> 2)]; if (k && shut[k - 1]) g[i] = 0; }
     return o;
@@ -113,21 +113,13 @@ class Ground {
     return out;
   }
 }
-// Lands with real ground, by game version. Retail changed them again, so it is left out.
 Ground.NEW = NEW;
-Ground.LANDS = { forever: [0, 1, 2991], era: [0, 1], tbc: [0, 1, 530], wrath: [0, 1, 530, 571], mop: [0, 1, 530, 571] };
-// Mists has the old continents as Cataclysm reshaped them: their files are ground/100.bin and maps/100/, 101 for Kalimdor
-Ground.file = (v, m) => v === 'mop' && m < 2 ? m + 100 : m;
-// every ground file, for the tools
-Ground.FILES = [0, 1, 2991, 530, 571, 100, 101];
-// map 530 also holds Quel'Thalas and the Azuremyst Isles, which have no ground map: only Outland's corner counts
-Ground.covers = (v, m, x, y) => (Ground.LANDS[v] || []).includes(m) && (m !== 530 || y > -3000) && !(v === 'mop' && Ground.deep(m, x, y));
-// Vashj'ir lies on the sea floor
-Ground.deep = (m, x, y) => m === 0 && y > 2800 && x < -2500;
+// Which ground file covers a spot is the engine's business: see LANDS and landOf there.
+Object.defineProperties(Ground, { LANDS: { get: () => root.Planner.LANDS }, FILES: { get: () => [...new Set(Object.values(root.Planner.LANDS).flat())] } });
 // Gives each walking step its true path, length, time and directions. g: map id -> Ground
 Ground.refine = (W, routes, g, o) => {
   for (const r of routes) r.steps.forEach((s, i) => {
-    const G = g[s.from.m]; if (s.k !== 'walk' || !G || s.real || W.sky(s.from.m, s.from.x, s.from.y) || W.sky(s.to.m, s.to.x, s.to.y)) return; // Dalaran's streets are not on the ground map
+    const f = W.landOf(s.from.m, s.from.x, s.from.y), G = g[f]; if (s.k !== 'walk' || !G || s.real || f !== W.landOf(s.to.m, s.to.x, s.to.y) || W.sky(s.from.m, s.from.x, s.from.y) || W.sky(s.to.m, s.to.x, s.to.y)) return; // Dalaran's streets are not on the ground map
     if (G.m === 1 && [s.from, s.to].every(p => W.label(p).includes('Thunder Bluff'))) return; // on top of the mesa: not on the ground map
     const pts = s.path.map(q => [q.x, q.y]); let p = G.path(pts), gap = 0;
     // the end is out of the ground map's reach (a door inside a cliff): real path to the stop before it, then the rest as the crow flies

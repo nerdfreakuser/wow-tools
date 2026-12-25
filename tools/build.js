@@ -77,7 +77,7 @@ for(const v in V){const c=V[v],ms=new Set(c.maps),classic=['forever','era','tbc'
   let k=/zeppelin/i.test(nm)?'zeppelin':/boat|dockmaster|sub from/i.test(nm)?'boat':/portal|teleport|beacon|console|waygate|Rift|Gate of|rootway/i.test(nm)?'portal':'passage';
   const o={k,f,a:A,b:B,an,bn,t:k=='portal'?12:k=='passage'?10:/Dockmaster|sub from/.test(nm)?25:80,one:1,h:nm};if(k!='portal'&&k!='passage'&&!/Dockmaster|sub from/.test(nm))o.w=120;
   if(v=='mop')o.h='';lk.push(o);if(v=='retail'&&[46,47,48,43,45,44,106,107,42,342,343,344,346].includes(e.ID))lk.push({...o,a:B,b:A,an:bn,bn:an,h:''})}
- if(v=='retail'){two('portal','a',C.IF&&[0,-9005,965],[530,-4031,-11569],'Stormwind','The Exodar',12)}
+ if(v=='retail'){two('portal','n',[2222,-1723,1283],[2222,4538,6713],'Oribos',"Ve'nari's Refuge",12);two('portal','a',C.IF&&[0,-9005,965],[530,-4031,-11569],'Stormwind','The Exodar',12)}
  // classic walking graph
  let walk=null;const hi={};
  if(classic){const skip=v=='forever'?[]:[2482,2548,2652,2521];const ok=h=>ms.has(h.m)&&!skip.includes(h.z);

@@ -66,6 +66,15 @@ function lev(a, b) {
 }
 const REG = { 2222: [['oribos', -1834, 1400], ['maw', 4400, 6600], ['rev', -3391, 5462], ['mal', 2579, -2517], ['ard', -6608, 682], ['bas', -4000, -4600]], 1669: [['kro', 700, 1500], ['ere', 4900, 9900], ['ant', -2635, 8698]] };
 
+// Lands with real ground and a real map, by version: ground/<id>.bin and maps/<id>/. The id is the game's map number, except:
+// 100, 101 = the old continents as Mists has them, 200, 201 = as Retail has them; 531 Quel'Thalas, 532 Azuremyst Isles, 533 Vashj'ir's sea floor.
+const LANDS = { forever: [0, 1, 2991], era: [0, 1], tbc: [0, 1, 530, 531, 532], wrath: [0, 1, 530, 531, 532, 571], mop: [100, 101, 530, 531, 532, 533, 571, 646, 732, 870],
+  retail: [200, 201, 530, 531, 532, 533, 571, 646, 732, 870, 1116, 1220, 1464, 1642, 1643, 1669, 1718, 2127, 2222, 2374, 2444, 2454, 2548, 2552, 2601, 2694, 2706, 2735, 2736, 2738, 2771, 2916, 3047, 3075] };
+const landOf = (v, m, x, y) => {
+  if (m === 530) return x > 4600 && y < -4500 ? 531 : y < -9000 ? 532 : 530;
+  if (m > 1 || v !== 'mop' && v !== 'retail') return m;
+  return m === 0 && y > 2800 && x < -2500 ? 533 : m + (v === 'mop' ? 100 : 200);
+};
 class World {
   constructor(v, d) {
     const { land, ...rest } = d; Object.assign(this, rest); this.grids = land || {}; this.v = v; this.classic = !!VERSIONS[v].classic;
@@ -73,6 +82,9 @@ class World {
     const quest = p => (v === 'tbc' || v === 'wrath') && p[0].includes(' - '); this.taxi = d.taxi.filter(t => !quest(d.pts[t[0]]) && !quest(d.pts[t[1]]));
     this.places = [];
     for (let i = d.nT; i < d.pts.length; i++) { const p = d.pts[i]; if (quest(p)) continue; this.places.push({ name: p[0], k: p[1], m: p[2], x: p[3], y: p[4], z: p[6], n: norm(p[0]) }); }
+    // map notes about vendors: "Halfhill Cooking" is just Halfhill, and quartermasters stand in towns that are listed anyway
+    const job = / (Archaeology|Blacksmith|Cooking|Fishing|Mining|Tailoring|Flight Trainer|\S+ Quartermaster)$/, known = new Set(this.places.map(p => p.name));
+    this.places = this.places.filter(p => { if (p.name.startsWith('Steward of the Day')) return false; if (p.k !== 't' || !job.test(p.name)) return true; if (/Quartermaster$/.test(p.name)) return false; const n = p.name.replace(job, ''); if (known.has(n)) return false; known.add(n); p.name = n; p.n = norm(n); return true; });
     this.region_ = d.pts.slice(0, d.nT).map(p => this.region(p[2], p[3], p[4]));
     this.byRegion = {}; this.region_.forEach((r, i) => (this.byRegion[r] ||= []).push(i));
     this.byMap = {}; for (let i = 0; i < d.nT; i++) (this.byMap[d.pts[i][2]] ||= []).push(i);
@@ -90,7 +102,17 @@ class World {
   // Dalaran floats: nothing walks between it and the forest below
   sky(m, x, y) { return m === 571 && Math.hypot(x - 5807, y - 588) < 430; }
   // lands where walking follows measured links (this.graphs, from tools/measure.js) instead of straight lines
-  graphed(m, x, y) { return m < 2 ? this.classic || !!this.graphs?.includes(m) && !(m === 0 && y > 2800 && x < -2500) /* Vashj'ir: the sea floor */ : !!this.graphs?.includes(m) && (m !== 530 || y > -3000) && !this.sky(m, x, y); }
+  graphed(m, x, y) { return m < 2 && this.classic || !!this.graphs?.includes(this.landOf(m, x, y)) && !this.sky(m, x, y); }
+  landOf(m, x, y) { return landOf(this.v, m, x, y); }
+  groundAt(m, x, y) { return this.ground?.[this.landOf(m, x, y)]; }
+  // which drawing a place belongs on
+  sheet(m, x, y) { return this.region(m, x, y) + (this.landOf(m, x, y) === 533 ? 'v' : ''); }
+  // the ground files a route between S and G could need to start with; the rest are only needed for the steps it ends up using
+  needs(S, G, o) {
+    const p = [S, G, o.hearth].filter(Boolean).map(q => [q.m, q.x, q.y]); if (o.cls === 'mage') for (const c of MAGE[this.v][o.side].split(' ')) p.push(CITY[c].slice(1));
+    return this.lands(p);
+  }
+  lands(p) { return [...new Set(p.map(q => this.landOf(...q)))].filter(f => LANDS[this.v].includes(f)); }
   sameLand(a, b) { if (a[0] !== b[0]) return false; const p = this.land(...a), q = this.land(...b); return p === '0' || q === '0' || p === q; }
   canFly(m, x, y) {
     if (this.v === 'era' || this.v === 'forever') return false;
@@ -106,9 +128,10 @@ class World {
     const m = p.m;
     if (this.v === 'retail' && m === 0 && p.x > 4600) return "Quel'Thalas (Midnight)";
     if (m === 530) { const r = this.region(m, p.x, p.y); if (r !== '530o') return r === '530a' ? 'Azuremyst Isles' : "Quel'Thalas" + (this.v === 'retail' ? ' (old)' : ''); }
+    if (this.landOf(m, p.x, p.y) === 533) return "Vashj'ir";
     return this.maps[m];
   }
-  where(p) { const z = this.zones[p.z], c = this.continent(p); return z && z[0] !== p.name ? z[0] + ', ' + c : c; }
+  where(p) { const z = this.zones[p.z], c = this.continent(p); return z && z[0] !== p.name && z[0] !== c ? z[0] + ', ' + c : c; }
   search(q, lim = 8) {
     q = q.trim(); if (!q) return [];
     const cm = q.match(/^(.+?)[\s,(]+(\d{1,2}(?:\.\d+)?)[\s,/]+(\d{1,2}(?:\.\d+)?)\)?$/);
@@ -154,12 +177,12 @@ class World {
   }
   // true walking distance where the ground is loaded (this.ground: map id -> Ground), else the estimate
   walked(a, b, est) {
-    const g = this.ground?.[a[2]]; if (!g?.yards || a[2] !== b[2]) return est; const k = `${a[2]},${a[3]},${a[4]},${b[3]},${b[4]}`, M = this.memo ||= new Map();
+    const f = this.landOf(a[2], a[3], a[4]), g = this.ground?.[f]; if (!g?.yards || f !== this.landOf(b[2], b[3], b[4])) return est; const k = `${a[2]},${a[3]},${a[4]},${b[3]},${b[4]}`, M = this.memo ||= new Map();
     if (!M.has(k)) M.set(k, g.yards([a[3], a[4]], [b[3], b[4]])); return M.get(k) ?? est;
   }
   near(p, k, max) {
-    const a = [p[2], p[3], p[4]], l = [];
-    for (const j of this.byMap[p[2]] || []) { const q = this.pts[j], d = Math.hypot(q[3] - p[3], q[4] - p[4]); if (d <= max && this.sameLand(a, [q[2], q[3], q[4]])) l.push([j, d * 1.35]); }
+    const a = [p[2], p[3], p[4]], l = [], f = this.landOf(...a);
+    for (const j of this.byMap[p[2]] || []) { const q = this.pts[j], d = Math.hypot(q[3] - p[3], q[4] - p[4]); if (d <= max && f === this.landOf(q[2], q[3], q[4]) && this.sameLand(a, [q[2], q[3], q[4]])) l.push([j, d * 1.35]); }
     return l.sort((x, y) => x[1] - y[1]).slice(0, k);
   }
   // o: side, level, mount, cls, hearth (place), dala, pref, avoid:Set, noTele, noShip, noTaxi
@@ -183,15 +206,15 @@ class World {
     const xw = {}; // walking edges touching extra nodes on graphed continents
     const put = (a, b, y) => { (xw[a] ||= []).push([b, y, 0]); (xw[b] ||= []).push([a, y, 0]); };
     for (const i of free) if (graphed(P(i))) {
-      let l = this.near(P(i), this.ground?.[P(i)[2]] ? 12 : 7, 1800); if (l.length < 3) l = this.near(P(i), 5, 5000).map(([j, y]) => [j, y * (y > 2400 ? 1.2 : 1)]); if (!l.length) l = this.near(P(i), 3, 1e5);
+      let l = this.near(P(i), this.groundAt(...P(i).slice(2, 5)) ? 12 : 7, 1800); if (l.length < 3) l = this.near(P(i), 5, 5000).map(([j, y]) => [j, y * (y > 2400 ? 1.2 : 1)]); if (!l.length) l = this.near(P(i), 3, 1e5);
       // on the old continents a gap in the ground map falls back to an estimate; elsewhere it usually means a cliff or the void
-      const join = (j, est) => { const y = this.walked(P(i), P(j), (P(i)[2] > 1 || !this.classic && est > 550) && this.ground?.[P(i)[2]] ? null : est); if (y != null) put(i, j, y); };
+      const join = (j, est) => { const y = this.walked(P(i), P(j), (P(i)[2] > 1 || !this.classic && est > 550) && this.groundAt(...P(i).slice(2, 5)) ? null : est); if (y != null) put(i, j, y); };
       for (const [j, y] of l) if (graphed(P(j))) join(j, y);
       // a dungeon door inside a cliff, with no real path from anywhere: estimate from the nearest stop
       if (!this.classic && P(i)[2] < 2 && !xw[i] && (i === n ? S : i === n + 1 ? G : {}).k === 'd') for (const [j, y] of this.near(P(i), 1, 1700)) if (graphed(P(j))) put(i, j, y);
-      for (const j of free) if (j > i && P(j)[2] === P(i)[2] && graphed(P(j)) && this.sameLand(P(i).slice(2, 5), P(j).slice(2, 5))) { const d = Math.hypot(P(i)[3] - P(j)[3], P(i)[4] - P(j)[4]); if (d < 2200) join(j, d * (d < 1000 ? 1.3 : 1.7)); }
+      for (const j of free) if (j > i && P(j)[2] === P(i)[2] && graphed(P(j)) && this.landOf(...P(j).slice(2, 5)) === this.landOf(...P(i).slice(2, 5)) && this.sameLand(P(i).slice(2, 5), P(j).slice(2, 5))) { const d = Math.hypot(P(i)[3] - P(j)[3], P(i)[4] - P(j)[4]); if (d < 2200) join(j, d * (d < 1000 ? 1.3 : 1.7)); }
     }
-    const zoneGoal = G.k === 'z', gz = G.z, inZone = i => { if (!zoneGoal || i >= n) return false; const p = pts[i]; if (p[6] !== gz || p[2] !== G.m) return false; const zn = this.ground?.[p[2]]?.zoneAt?.(p[3], p[4]); if (zn && zn !== this.zones[gz][0] && this.zones.some(q => q[0] === zn)) return false; if (p[1] === 'f') return true; const z = this.zones[gz]; return Math.abs(p[3] - (z[2] + z[4]) / 2) < (z[4] - z[2]) * .4 && Math.abs(p[4] - (z[3] + z[5]) / 2) < (z[5] - z[3]) * .4; };
+    const zoneGoal = G.k === 'z', gz = G.z, inZone = i => { if (!zoneGoal || i >= n) return false; const p = pts[i]; if (p[6] !== gz || p[2] !== G.m) return false; const zn = this.groundAt(p[2], p[3], p[4])?.zoneAt?.(p[3], p[4]); if (zn && zn !== this.zones[gz][0] && this.zones.some(q => q[0] === zn)) return false; if (p[1] === 'f') return true; const z = this.zones[gz]; return Math.abs(p[3] - (z[2] + z[4]) / 2) < (z[4] - z[2]) * .4 && Math.abs(p[4] - (z[3] + z[5]) / 2) < (z[5] - z[3]) * .4; };
     // states: 0..N-1 on the ground, N..2N-1 in the air on a taxi
     const cost = new Float64Array(2 * N).fill(Infinity), prev = new Int32Array(2 * N).fill(-1), via = new Array(2 * N), done = new Uint8Array(2 * N);
     cost[n] = 0;
@@ -267,6 +290,6 @@ class World {
     const [f, ...rest] = res; return [f, ...rest.sort((a, b) => a.time - b.time).slice(0, 3)];
   }
 }
-root.Planner = { VERSIONS, MOUNTS, mountsFor, defaultMount, mins, World, norm };
+root.Planner = { LANDS, landOf, VERSIONS, MOUNTS, mountsFor, defaultMount, mins, World, norm };
 if (typeof module !== 'undefined') module.exports = root.Planner;
 })(typeof window !== 'undefined' ? window : globalThis);

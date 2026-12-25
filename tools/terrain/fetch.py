@@ -1,8 +1,9 @@
-import sys,struct,os,time,urllib.request,concurrent.futures as cf
-V='1.60.1.71619';WDT={0:775971,1:782779,2991:7198644,530:828395,571:822688,100:775971,101:782779}
+import sys,struct,os,time,urllib.request,concurrent.futures as cf,lands as L
+V='1.60.1.71619';WDT={m:w for m,(w,_) in L.OLD.items()}
 WEB={530,571,100,101}   # lands the Forever install doesn't have: read through net.py
-table=lambda n,m:f'{n}_mop.csv' if m in(100,101) else f'{n}_wrath.csv' if m in WEB else f'{n}.csv'
+table=L.table
 def source(m):
+    if m in L.NEW:return L.Saved({'mop':'net_mop','retail':'net_ret'}[L.src(m)])
     if m in WEB:
         import net;net.use(m);return type('Net',(),{'get':staticmethod(lambda i:net.get(i,web=False))})
     import casc,io,contextlib
@@ -22,13 +23,12 @@ def chunks(b,o=0,e=None):
     while o+8<=e:
         n=struct.unpack_from('<I',b,o+4)[0];yield b[o:o+4][::-1].decode('latin1'),o+8,n;o+=8+n
 def tiles(m):
-    b=get(WDT[m]);d={}
+    b=get(L.wdt(m));d={};ours=L.keep(m)
     for t,o,n in chunks(b):
         if t=='MAID':
             for i in range(4096):
                 f=struct.unpack_from('<8I',b,o+i*32)
-                # map 530 also holds Quel'Thalas and the Azuremyst Isles: keep Outland's corner
-                if f[0] and not (m==530 and not (18<(i>>6)<47 and (i&63)<34)): d[(i>>6,i&63)]=f
+                if f[0] and ours(i>>6,i&63): d[(i>>6,i&63)]=f
     return d
 def has_land(b):
     # any vertex above sea level

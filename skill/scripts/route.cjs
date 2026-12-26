@@ -63,23 +63,29 @@ if (o.save && !code) stop('--save goes with --code.');
 const find = q => {
   const r = W.search(q), p = r[0]; if (!p) stop(`Nothing in ${V.name} matches "${q}".${maybe(q) || ' Try the zone, or another version.'}`);
   const rest = r.slice(1, W.exact(q, p) ? 8 : 4).filter(x => W.exact(q, p) ? x.name === p.name && (x.m !== p.m || Math.hypot(x.x - p.x, x.y - p.y) > 900) : x.name !== p.name || x.m !== p.m);
-  console.log(`"${q}" read as: ${show(p)}` + (rest.length ? `\n    also matching: ${rest.map(show).join('; ')}` : '')); return p;
+  const wing = W.wingless(q, p);
+  console.log(`"${q}" read as: ${show(p)}` + (rest.length ? `\n    also matching: ${rest.map(show).join('; ')}` : '') + (wing.length ? `\n    (I have no separate entrance for "${wing.join(' ')}")` : '')); return p;
 };
 const a = find(pos[0]), b = find(pos[1]), hearth = o.hearth ? find(o.hearth) : null, avoid = (o.without || '').split(',').map(s => s.trim()).filter(Boolean);
 const bad = avoid.filter(x => !/^([fl]\d+|t[a-z]+\d?)$/.test(x)); if (bad.length) stop(`--without takes ids like f12, l3 or tsw, not "${bad[0]}".`);
 const none = avoid.filter(x => !W.known(x)); if (none.length) stop(`${V.name} has no step with the id "${none[0]}". Copy it from the [brackets] in an earlier answer.`);
 console.log(`${V.name}, level ${level}, ${P.MOUNTS[mount][0]}${cls ? ', ' + cls : ''}`);
+const doors = W.entrances(b), target = b;
 if (W.note(b)) console.log('NOTE: ' + W.note(b));
+if (doors) console.log(`NOTE: ${b.name} has ${doors.length} entrances. Below is the best way to each one; give an entrance by name for other ways there.`);
 
 for (const side of f ? [f] : ['a', 'h']) {
   console.log(`\n=== ${side === 'a' ? 'Alliance' : 'Horde'} ===`);
   if (a.name === b.name && a.m === b.m) { console.log('Already there.'); continue; }
+  let found = false;
+  for (const b of doors || [target]) {
+  if (doors) { console.log(`\n--- ${b.name} ---`); if (W.note(b)) console.log('NOTE: ' + W.note(b)); }
   const rs = W.plan(a, b, { side, level, tome: !!o.tome, mount, cls, pref, dala: !!o.dalaran, noTaxi: !!o.noTaxi, hearth, avoid: new Set(avoid) });
   if (!rs.length) { const air = W.needsWings(a, b, { side, level, tome: !!o.tome, mount, avoid: new Set(avoid) }); console.log(W.why(a, b, side) ? 'No way found. ' + W.why(a, b, side) : air ? (air.own ? 'No way found. You need to fly there.' : 'No way found without a flying mount' + (o.noTaxi ? ' or a flight path.' : '.')) + (air.when ? ` ${air.when}.` : '') : 'No way found. It may need a quest, a class teleport, or a step that was ruled out.'); continue; }
-  const main = rs[0]; Ground.refine(W, rs, W.ground, { level, speed: P.MOUNTS[mount][1], pref }); if (rs[0] !== main) main.label = 'another way';
+  found = true; const main = rs[0]; Ground.refine(W, rs, W.ground, { level, speed: P.MOUNTS[mount][1], pref }); if (rs[0] !== main) main.label = 'another way';
   if (!rs[0].steps.length) { console.log('Already there.'); continue; }
   const low = W.grounded(rs[0], { level, mount, tome: !!o.tome }); if (low) console.log('NOTE: ' + low);
-  rs.forEach((r, i) => {
+  (doors ? rs.slice(0, 1) : rs).forEach((r, i) => {
     const wait = r.steps.reduce((t, s) => t + (s.wait || 0), 0);
     console.log(`\n${i ? 'Another way (' + r.label.toLowerCase() + ')' : 'Best route'}, about ${P.mins(r.time)}${wait > 45 ? ` (${P.mins(wait)} of it average waiting)` : ''}`);
     if (!i && (r.brave || W.hostile(b, side))) console.log(`  WARNING: enemy territory, guards will attack${r.brave ? '; there is no friendly way in' : ''}.`);
@@ -89,7 +95,7 @@ for (const side of f ? [f] : ['a', 'h']) {
       if (s.real && !i && !o.brief && s.real.yards > 250) for (const d of s.real.steps) console.log(`     - ${d.text}${d.at ? ` (to ${d.at})` : ''}${d.warn ? ` WARNING: ${d.warn}` : ''}`);
     });
   });
-  if (code) {
+  if (code && !doors) {
     const ts = rs[0].steps.map((s, n) => W.describe(s, rs[0].steps[n + 1], n === rs[0].steps.length - 1, mount));
     const text = code === 'addon' ? Journey.forAddon(W, rs[0], ts, { from: a.name, to: b.name, side, level }) : Journey.forTomTom(W, rs[0], ts, level);
     if (!text) console.log('\nNo TomTom list: this route has no point on a map to aim for.');
@@ -101,6 +107,9 @@ for (const side of f ? [f] : ['a', 'h']) {
       }
     }
   }
+  }
+  if (!found) continue;
+  if (code && doors) console.log(`\nNO CODE: a code leads to one entrance. Run this again with one of: ${doors.map(d => d.name).join('; ')}`);
   // The part after # stays in the browser; it is not sent to the site.
   const q = new URLSearchParams({ v, side, level, mount, from: W.ref(a), to: W.ref(b), pref }); if (cls) q.set('cls', cls); if (o.noTaxi) q.set('nofp', '1'); if (o.tome) q.set('tome', '1');
   console.log(`\nMap: https://nerdfreakuser.github.io/wow-tools/#${q}` + (hearth || avoid.length || o.dalaran ? '\n  (the link leaves out the hearthstones and ruled-out steps, so it may show a different route)' : ''));

@@ -5,12 +5,12 @@ const fs=require('fs'),z=require('zlib'),Ground=require('../paths.js'),P=require
 const file=v=>`${__dirname}/../data/${v}.json`,F={},ground=f=>{const p=`${__dirname}/../ground/${f}.bin`;return F[f]??=fs.existsSync(p)?new Ground(z.gunzipSync(fs.readFileSync(p))):null};
 const OLD=['forever','era','tbc','wrath'],EARLY=['forever','era','tbc'],ALL=Object.keys(P.VERSIONS);
 // What players call the zone of a door, where the ground under it belongs to the zone next door
-const DOOR={'City of Dalaran':'Alterac Mountains','Blackfathom Deeps':'Ashenvale','Uldaman':'Badlands','The Rookery':'Dornogal','Ruins of Lordaeron':'Undercity','The Hall of Thanes':'Ironforge','Gate of the Setting Sun':'Vale of Eternal Blossoms','Operation: Mechagon':'Mechagon Island',"Ruins of Ahn'Qiraj":'Silithus',"Ahn'Qiraj Temple":'Silithus',"Temple of Ahn'Qiraj":'Silithus'};
+const DOOR={'Uldaman back entrance':'Badlands','City of Dalaran':'Alterac Mountains','Blackfathom Deeps':'Ashenvale','Uldaman':'Badlands','The Rookery':'Dornogal','Ruins of Lordaeron':'Undercity','The Hall of Thanes':'Ironforge','Gate of the Setting Sun':'Vale of Eternal Blossoms','Operation: Mechagon':'Mechagon Island',"Ruins of Ahn'Qiraj":'Silithus',"Ahn'Qiraj Temple":'Silithus',"Temple of Ahn'Qiraj":'Silithus'};
 const BC=['tbc','wrath','mop','retail'],PANDA=['mop','retail'];
 // the game files' names on the left, what players and guides call them on the right
 const RENAME=[['Lower Blackrock Spire','Blackrock Spire',[...OLD,'mop']],['Opening of the Dark Portal','The Black Morass',BC],['The Escape from Durnholde','Old Hillsbrad Foothills',BC],['The Battle for Mount Hyjal','Hyjal Summit',BC],['The Sunwell','Sunwell Plateau',BC],['The Eye','Tempest Keep (The Eye)',['retail']],["Ahn'Qiraj Temple","Temple of Ahn'Qiraj",['retail']]];
 // the last five are Retail's groups of world bosses, not places with a door
-const REMOVE=[['Scarlet Halls',OLD],...['Broken Isles','Azeroth','Draenor','Pandaria','Invasion Points'].map(n=>[n,['retail']])];
+const REMOVE=[['Scarlet Halls',OLD],...['Dire Maul - Capital Gardens','Dire Maul - Warpwood Quarter','Dire Maul - Gordok Commons','Stratholme - Main Gate','Stratholme - Service Entrance'].map(n=>[n,['retail']]),...['Broken Isles','Azeroth','Draenor','Pandaria','Invasion Points'].map(n=>[n,['retail']])];
 // name, versions, map, x, y (world yards) or a zone with its map coordinates. Sources:
 // the game's own Map and AreaTrigger tables for the first five; Forever's new ones are where at least two guides agree, December 2026;
 // Outland and Pandaria from Retail's JournalInstanceEntrance table; Midnight and The War Within from method.gg's entrance guides
@@ -35,6 +35,13 @@ const ADD=[
   ["Ruins of Ahn'Qiraj",'d',ALL,1,-8424,1508],["Ahn'Qiraj Temple",'d',[...OLD,'mop'],1,-8230,2005],['Hellfire Citadel','d',['retail'],1116,4049,-666],
   ['The Dark Portal','t',ALL,0,-11875,-3204],['The Dark Portal (Outland side)','t',BC,530,-248,922],['Blackrock Mountain','t',ALL,0,-7352,-1108],
 ];
+// Dungeons with several doors outside: [the dungeon, its doors as name, x, y]. The dungeon's own name stays, and asks for a route to every door.
+// Dire Maul East, West and North: the game's JournalInstanceEntrance table, which agrees with bytetavern.com; its other two doors: bytetavern.com and mmonster.co.
+// The Service Entrance: guides for the Classic and the redrawn Forever map give the same spot in the world
+const DOORS=[['Dire Maul',['Dire Maul East',-3760,935],['Dire Maul East, south hall',-3984,772],['Dire Maul East, back door',-4077,84],['Dire Maul West',-3823,1250],['Dire Maul North',-3520,1090]],
+  ['Stratholme',['Stratholme Main Gate',3392,-3378],['Stratholme Service Entrance',3237,-4059]]];
+for(const [n,...l] of DOORS)for(const [name,x,y] of l)ADD.push([name,'d',ALL,n==='Stratholme'?0:1,x,y]);
+ADD.push(['Uldaman back entrance','d',OLD,0,-6603,-3696]); // Badlands 65, 43: Wowhead, Zockify and Warcraft Tavern
 // Dungeons whose portal is far inside: where the way in is, so that routes end at a door and not on the hill above. The data keeps the portal too.
 // Uldaman, Wailing Caverns, Sunken Temple, Blackrock and Gnomeregan: almostgaming.com and Wowhead's Forever guides; The Hall of Thanes: gamingcy.com
 const ENTRY=[['Uldaman',ALL,0,-6092,-3139],['Wailing Caverns',ALL,1,-786,-1988],['Sunken Temple',OLD,0,-10434,-3820],['Blackrock Depths',ALL,0,-7352,-1108],['Gnomeregan',ALL,0,-5069,300],['The Hall of Thanes',['forever'],'Ironforge',43.5,52],
@@ -59,6 +66,7 @@ for(const v of ALL){const d=JSON.parse(fs.readFileSync(file(v))),n=d.pts.length;
   if(v==='retail')for(const p of d.pts.slice(d.nT))if(p[0]==='Argus'&&p[2]===1669)p[7]={ship:1}; // this pin is the ship too
   const dungeon=n=>{const p=d.pts.find((p,i)=>i>=d.nT&&p[1]==='d'&&p[0]===n);if(!p)throw Error(v+' has no '+n);return p};
   for(const [n,vs,a,b,c] of ENTRY)if(vs.includes(v)){const p=dungeon(n),[,x,y]=spot(a,b,c);p[7]={in:p[7]?.in||[p[3],p[4]]};p[3]=x;p[4]=y}
+  for(const [n,...l] of DOORS)dungeon(n)[7]={doors:l.map(q=>q[0])};
   for(const [n,vs,x,y] of ONFOOT)if(vs.includes(v))dungeon(n)[7]={foot:[x,y]};
   if(PANDA.includes(v))for(const n of AIR)dungeon(n)[7]={air:1};
   for(const p of d.pts){if(p[1]==='z')continue;const cur=d.zones[p[6]],g=ground(P.landOf(v,p[2],p[3],p[4])),split=!OLD.includes(v)&&p[6]<0?['Northern Stranglethorn','The Cape of Stranglethorn'].find(n=>box(p[2],p[3],p[4],n)>=0):0,home=!'dtc'.includes(p[1])&&d.zones.find((q,i)=>p[0].length>8&&q[0].startsWith(p[0])&&d.pts.some(c=>c[1]==='c'&&c[0]===q[0])&&box(p[2],p[3],p[4],q[0])===i)?.[0],want=home||split||(DOOR[p[0]]&&p[1]==='d'?DOOR[p[0]]:g&&g.as(v).zoneAt(p[3],p[4])); // home: a city's own flight master reads best on the city map

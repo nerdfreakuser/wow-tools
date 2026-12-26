@@ -92,6 +92,11 @@ class Ground {
     let a = 0, b = 0; path.run.forEach((q, i) => { const L = i && q.a ? q.d - path.run[i - 1].d : 0; if (!L || q.a[2] < level + 4 || home(q)) return; a += L; if (q.a[2] >= level + 10) b += L; });
     return b >= 60 ? 3 : a >= 60 ? 2 : 0;
   }
+  // the highest area level that at least 60 yards of the path lie in or above, home ground left out
+  peak(path, home) {
+    const by = {}; path.run.forEach((q, i) => { const L = i && q.a ? q.d - path.run[i - 1].d : 0; if (L && !home(q)) by[q.a[2]] = (by[q.a[2]] || 0) + L; });
+    let sum = 0; for (const l of Object.keys(by).map(Number).sort((a, b) => b - a)) if ((sum += by[l]) >= 60) return l; return 0;
+  }
   directions(path, o) {
     const run = path.run, n = run.length; if (n < 2) return [];
     // main bends: keep a point where the path strays far from the straight line
@@ -154,6 +159,12 @@ Ground.refine = (W, routes, g, o) => {
     for (const d of p.steps) { const in_ = city >= 0 && W.coords(G.m, d.x, d.y, city), z = in_ ? city : W.zones.findIndex(q => q[0] === d.zone && q[1] === G.m), c = z < 0 ? '' : W.coords(G.m, d.x, d.y, z); d.at = c ? `${in_ ? cz[0] : d.zone} ${c}` : ''; }
   });
   if (o.pref === 'fast' && routes.length > 1) { const w = r => r.time + r.steps.reduce((n, s) => n + (s.foes ? s.foes.length : 0), 0) * 240; routes.sort((a, b) => w(a) - w(b)); } // a slightly quicker way through an enemy town is not better
+  // the safest first: the lowest rating, or as low with a good deal less time in danger; else the quickest
+  if (o.pref === 'safe' && routes.length > 1) {
+    const rate = r => Math.max(0, ...r.steps.map(s => s.foes ? 3 : s.d >= 2 ? s.d : 0)), risky = r => r.steps.reduce((n, s) => n + (s.foes || s.d >= 2 ? s.t : 0), 0);
+    const l = routes.slice().sort((a, b) => a.time - b.time); let top = l[0]; for (const r of l) if (rate(r) < rate(top) || rate(r) === rate(top) && risky(r) < risky(top) * .75) top = r;
+    routes.splice(routes.indexOf(top), 1); routes.unshift(top);
+  }
   // two choices that turned out to be the same walk become one
   const same = (a, b) => a.steps.length === b.steps.length && a.steps.every((s, i) => { const t = b.steps[i]; return s.k === t.k && s.to.i === t.to.i && Math.abs(s.t - t.t) < 20 + s.t * .06; });
   for (let i = routes.length - 1; i > 0; i--) if (routes.slice(0, i).some(q => same(q, routes[i]))) routes.splice(i, 1);

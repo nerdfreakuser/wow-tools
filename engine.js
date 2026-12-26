@@ -66,7 +66,12 @@ const NOTE = {
 for (const v of ['tbc', 'wrath', 'mop', 'retail']) for (const n of ['The Arcatraz', 'The Botanica', 'The Mechanar', 'Tempest Keep (The Eye)']) NOTE[v][n] = 'floats in the void off Netherstorm. You need to fly up to it or be summoned.';
 for (const v of ['mop', 'retail']) for (const n of ['The Vortex Pinnacle', 'Throne of the Four Winds', 'Blackwing Descent', 'The Bastion of Twilight', 'The Stonecore', 'Firelands']) NOTE[v][n] = 'has its entrance high up. You need to fly there or be summoned.';
 for (const v of ['wrath', 'mop']) for (const n of ['Halls of Stone', 'Halls of Lightning']) NOTE[v][n] = 'is high up in the Storm Peaks. You need to fly there, or already have the flight path to Ulduar.';
-for (const v in NOTE) { NOTE[v]["Ruins of Ahn'Qiraj"] = 'is past the Scarab Wall: keep left. The Temple is to the right.'; }
+for (const v of ['forever', 'era', 'tbc', 'wrath']) {
+  for (const n of ['Dire Maul West', 'Dire Maul North', 'Dire Maul East, back door']) NOTE[v][n] = 'needs the Crescent Key, which drops from Pusillin inside Dire Maul East, or a rogue with 300 Lockpicking.';
+  NOTE[v]['Stratholme Service Entrance'] = 'needs the Key to the City, which drops from Magistrate Barthilas inside Stratholme, or a rogue who can pick the lock.';
+  NOTE[v].Uldaman = 'also has a back entrance in the east of the Badlands. Search for “Uldaman back entrance” to go there.';
+}
+for (const v in NOTE) { NOTE[v]['Dire Maul East, south hall'] = 'is down a side passage. Guides differ a little on the exact spot, so look around when you get there.'; NOTE[v].Maraudon = 'has one way in from outside. Inside the cave, the orange and the purple crystals lead to its two entrances.'; NOTE[v]["Ruins of Ahn'Qiraj"] = 'is past the Scarab Wall: keep left. The Temple is to the right.'; }
 NOTE.retail['The Tidebound Grotto'] = "has its entrance under water, at the Wreck of Gral's Belly.";
 for (const v of ['mop', 'retail']) NOTE[v]['Throne of Thunder'] = 'is on the Isle of Thunder. This goes to your faction’s portal to the island, outside Shado-Pan Garrison.';
 const ALIAS = {
@@ -74,12 +79,15 @@ const ALIAS = {
   smc: 'Silvermoon City', sm: 'Scarlet Monastery', shat: 'Shattrath City', shatt: 'Shattrath City', dala: 'Dalaran', bb: 'Booty Bay', xr: 'The Crossroads', xroads: 'The Crossroads', crossroads: 'The Crossroads', stv: 'Stranglethorn Vale',
   gadget: 'Gadgetzan', gadg: 'Gadgetzan', theramore: 'Theramore Isle', brd: 'Blackrock Depths', brs: 'Blackrock Spire', lbrs: ['Lower Blackrock Spire', 'Blackrock Spire'], ubrs: ['Upper Blackrock Spire', 'Blackrock Spire'], mc: 'Molten Core', bwl: 'Blackwing Lair', ony: "Onyxia's Lair", zg: "Zul'Gurub",
   aq20: "Ruins of Ahn'Qiraj", aq40: ["Ahn'Qiraj Temple", "Temple of Ahn'Qiraj"], aq: ["Ahn'Qiraj Temple", "Temple of Ahn'Qiraj"], naxx: 'Naxxramas', dm: 'Deadmines', vc: 'Deadmines', wc: 'Wailing Caverns', sfk: 'Shadowfang Keep', bfd: 'Blackfathom Deeps', stocks: 'Stormwind Stockade', gnomer: 'Gnomeregan',
-  rfk: 'Razorfen Kraul', rfd: 'Razorfen Downs', rfc: 'Ragefire Chasm', ulda: 'Uldaman', zf: "Zul'Farrak", mara: 'Maraudon', st: 'Sunken Temple', scholo: 'Scholomance', strat: 'Stratholme', dme: 'Dire Maul',
+  rfk: 'Razorfen Kraul', rfd: 'Razorfen Downs', rfc: 'Ragefire Chasm', ulda: 'Uldaman', zf: "Zul'Farrak", mara: 'Maraudon', st: 'Sunken Temple', scholo: 'Scholomance', strat: 'Stratholme', dme: 'Dire Maul East',
   epl: 'Eastern Plaguelands', wpl: 'Western Plaguelands', ungoro: "Un'Goro Crater", kara: 'Karazhan', bt: 'Black Temple', ssc: 'Serpentshrine Cavern', za: "Zul'Aman", mgt: "Magisters' Terrace", swp: 'Sunwell Plateau', sunwell: 'Sunwell Plateau',
   tk: 'Tempest Keep (The Eye)', eye: 'Tempest Keep (The Eye)', bm: ['The Black Morass', 'Blackrock Mountain'], ohb: 'Old Hillsbrad Foothills', durnholde: 'Old Hillsbrad Foothills', ramps: 'Hellfire Ramparts', bf: 'The Blood Furnace', shh: 'The Shattered Halls', mag: "Magtheridon's Lair",
   togc: 'Trial of the Crusader', toc: 'Trial of the Champion', voa: 'Vault of Archavon', os: 'The Obsidian Sanctum', eoe: 'The Eye of Eternity', uk: 'Utgarde Keep', up: 'Utgarde Pinnacle', dtk: "Drak'Tharon Keep",
   soo: 'Siege of Orgrimmar', tot: 'Throne of Thunder', hof: 'Heart of Fear', toes: 'Terrace of Endless Spring', msv: "Mogu'shan Vaults", msp: "Mogu'shan Palace", spm: 'Shado-Pan Monastery', gss: 'Gate of the Setting Sun', snt: 'Siege of Niuzao Temple', tjs: 'Temple of the Jade Serpent',
-  dmn: 'Dire Maul', dmw: 'Dire Maul', dmt: 'Dire Maul', dmeast: 'Dire Maul', dmnorth: 'Dire Maul', dmwest: 'Dire Maul', dmtribute: 'Dire Maul',
+  dmn: 'Dire Maul North', dmw: 'Dire Maul West', dmt: 'Dire Maul North', dmeast: 'Dire Maul East', dmnorth: 'Dire Maul North', dmwest: 'Dire Maul West', dmtribute: 'Dire Maul North', diremaultribute: 'Dire Maul North', diremaullibrary: 'Dire Maul West',
+  warpwoodquarter: 'Dire Maul East', capitalgardens: 'Dire Maul West', gordokcommons: 'Dire Maul North', diremaulwarpwoodquarter: 'Dire Maul East', diremaulcapitalgardens: 'Dire Maul West', diremaulgordokcommons: 'Dire Maul North', dmback: 'Dire Maul East, back door', dmeback: 'Dire Maul East, back door', diremaulback: 'Dire Maul East, back door', diremaulbackdoor: 'Dire Maul East, back door', dmebackdoor: 'Dire Maul East, back door', lariss: 'Lariss Pavillion',
+  ...Object.fromEntries(['strat', 'stratholme'].flatMap(s => [...['live', 'living', 'scarlet', 'main', 'maingate', 'mainentrance', 'front'].map(w => [s + w, 'Stratholme Main Gate']), ...['ud', 'undead', 'dead', 'service', 'serviceentrance', 'servicegate', 'side', 'back', 'baron', 'eastwallgate'].map(w => [s + w, 'Stratholme Service Entrance'])])),
+  uldaback: 'Uldaman back entrance', uldamanbackdoor: 'Uldaman back entrance',
   sp: 'The Slave Pens', ub: 'The Underbog', sv: ['The Steamvault', 'The Stonevault'], mt: ['Mana-Tombs', "Magisters' Terrace"], ac: 'Auchenai Crypts', sl: 'Shadow Labyrinth', slabs: 'Shadow Labyrinth', shadowlabs: 'Shadow Labyrinth', seth: 'Sethekk Halls', mags: "Magtheridon's Lair", mech: 'The Mechanar', arc: 'The Arcatraz',
   hos: 'Halls of Stone', hol: 'Halls of Lightning', hor: 'Halls of Reflection', pos: 'Pit of Saron', fos: 'The Forge of Souls', cos: ['The Culling of Stratholme', 'Court of Stars'], occ: 'The Oculus', rs: 'The Ruby Sanctum', wg: 'Wintergrasp', vh: ['Violet Hold', 'The Violet Hold'], gd: 'Gundrak', ok: "Ahn'kahet: The Old Kingdom", an: 'Azjol-Nerub', nex: 'The Nexus', malygos: 'The Eye of Eternity', sarth: 'The Obsidian Sanctum',
   hoo: 'Halls of Origination', fl: 'Firelands', bot: ['The Botanica', 'The Bastion of Twilight'], bwd: 'Blackwing Descent', ds: 'Dragon Soul', tott: 'Throne of the Tides', tofw: 'Throne of the Four Winds', totfw: 'Throne of the Four Winds', vp: 'The Vortex Pinnacle', gb: 'Grim Batol', brc: 'Blackrock Caverns', lct: "Lost City of the Tol'vir", sc: 'The Stonecore', isleofthunder: 'Throne of Thunder', thunderisle: 'Throne of Thunder',
@@ -96,7 +104,8 @@ const ALIAS_IN = { retail: {
   aa: "Algeth'ar Academy", ak: 'Ara-Kara, City of Echoes', en: 'The Emerald Nightmare', av: 'The Azure Vault',
   cos: ['Court of Stars', 'The Culling of Stratholme'], mt: ["Magisters' Terrace", 'Mana-Tombs'], sv: ['The Stonevault', 'The Steamvault'] } };
 // words added to a dungeon's name that don't change where it is: wings, sizes, difficulty
-const EXTRA = new Set('east west north south lib library cath cathedral arm arms armory armoury gy graveyard live living ud undead dead main side service entrance raid dungeon instance heroic hc mythic 10 25 40  10man 25man 40man man gate gates plus m'.split(' '));
+const WING = new Set('east west north south lib library cath cathedral arm armory armoury gy graveyard live living ud undead side service back purple orange'.split(' '));
+const EXTRA = new Set('back purple orange east west north south lib library cath cathedral arm arms armory armoury gy graveyard live living ud undead dead main side service entrance raid dungeon instance heroic hc mythic 10 25 40  10man 25man 40man man gate gates plus m'.split(' '));
 const DIGIT = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
 const SHIP = [[500, 1470], [4727, 9862], [-2636, 8699]];
 const VERB = { walk: 'Ride', fly: 'Fly', taxi: 'Flight path', boat: 'Boat', zeppelin: 'Zeppelin', airship: 'Airship', portal: 'Portal', tele: 'Teleport', passage: 'Passage', tram: 'Tram', lift: 'Lift' };
@@ -225,6 +234,10 @@ class World {
     for (const t of [p.name, z && `${p.name} ${z}`, `${p.name} ${this.continent(p)}`]) if (t && same(this.search(t)[0])) return t;
     const at = z && this.coords(p.m, p.x, p.y, p.z); return at ? `${z} ${at}` : p.name;
   }
+  // a dungeon with several doors, named without saying which: all of them, else null
+  entrances(p) { return p?.doors ? p.doors.map(n => this.places.find(q => q.k === 'd' && q.name === n)).filter(Boolean) : null; }
+  // wing names in q that the place found doesn't have a door of its own for
+  wingless(q, p) { return p.k !== 'd' || this.aliases(q).length ? [] : norm(q).split(' ').filter(w => WING.has(w) && !(' ' + p.n + ' ').includes(' ' + w + ' ')); }
   note(p) { const t = p?.k === 'd' && Object.hasOwn(NOTE[this.v], p.name) && NOTE[this.v][p.name]; return t ? `${p.name} ${t}` : ''; }
   // why there is no route, where the reason is known
   why(a, b, side) {
@@ -283,10 +296,11 @@ class World {
     for (const p of this.places) if (this.hostile(p, side)) add(p.name, p.m, p.x, p.y, 300); else if (p.k === 't' && (HOMES[side === 'a' ? 'h' : 'a'].includes(p.name) || p.m < 2 && HELD.some(q => q[0] === p.name && q[1] !== side && (!q[2] || q[2].includes(this.v)))) && !l.some(q => q.name === p.name)) add(p.name, p.m, p.x, p.y, 100);
     return l;
   }
+  // (the Plaguelands' towers have a flight master but no guards)
   // ground our own or neutral guards hold: round a flight master, or in or just outside a city that isn't the other side's
   homeOn(land, side) {
     const c = (this.homeL ||= {}), k = land + side; if (c[k]) return c[k];
-    const fm = this.pts.slice(0, this.nT).filter(p => p[1] === 'f' && !this.quest(p) && (p[5] === side || p[5] === 'n') && this.landOf(p[2], p[3], p[4]) === land), cs = this.places.filter(p => p.k === 'c' && !this.hostile(p, side)), city = new Set(cs.map(p => p.name)), out = cs.filter(p => this.landOf(p.m, p.x, p.y) === land);
+    const fm = this.pts.slice(0, this.nT).filter(p => p[1] === 'f' && !this.quest(p) && (p[5] === side || p[5] === 'n' && !/ Tower$|^Acherus/.test(p[0])) && this.landOf(p[2], p[3], p[4]) === land), cs = this.places.filter(p => p.k === 'c' && !this.hostile(p, side)), city = new Set(cs.map(p => p.name)), out = cs.filter(p => this.landOf(p.m, p.x, p.y) === land);
     return c[k] = q => !!q.a && city.has(q.a[1]) || fm.some(p => Math.hypot(p[3] - q.x, p[4] - q.y) < 250) || out.some(p => Math.hypot(p.x - q.x, p.y - q.y) < 500);
   }
   foesOn(land, side) { const c = (this.foeL ||= {}); return c[land + side] ||= this.foes(side).filter(f => f.land === land); }
@@ -307,17 +321,20 @@ class World {
     return this[key] = g;
   }
   // how risky the stored roads along this path are, at each level band: both ends of the road lie by the path, or one end and most of the way between them
+  // returns [those with both ends by the path, those matched only by the way between]
   roads(path, m, side) {
-    const by = new Set(), run = path.run.filter((q, i) => i % 6 === 0 || i === path.run.length - 1), close = (x, y) => run.some(q => Math.hypot(q.x - x, q.y - y) < 350); let out = 0;
+    const by = new Set(), run = path.run.filter((q, i) => i % 6 === 0 || i === path.run.length - 1), close = (x, y) => run.some(q => Math.hypot(q.x - x, q.y - y) < 350); let sure = 0, maybe = 0; const top = (out, d) => { for (const k of [1, 4, 16]) out += Math.max(0, (Math.floor(d / k) % 4) - (Math.floor(out / k) % 4)) * k; return out; };
     for (const j of this.byMap[m] || []) { const p = this.pts[j]; if (j < this.nT && close(p[3], p[4])) by.add(j); }
     const along = (a, b) => { const A = this.pts[a], B = this.pts[b]; let n = 0; for (const t of [.17, .33, .5, .67, .83]) if (close(A[3] + (B[3] - A[3]) * t, A[4] + (B[4] - A[4]) * t)) n++; return n >= 4; };
-    for (const [a, b, , da, dh] of this.walk || []) { const d = side === 'a' ? da : dh; if (d > 0 && (by.has(a) && by.has(b) || (by.has(a) || by.has(b)) && along(a, b))) for (const k of [1, 4, 16]) out += Math.max(0, (Math.floor(d / k) % 4) - (Math.floor(out / k) % 4)) * k; }
-    return out;
+    for (const [a, b, , da, dh] of this.walk || []) { const d = side === 'a' ? da : dh; if (d <= 0) continue; if (by.has(a) && by.has(b)) sure = top(sure, d); else if ((by.has(a) || by.has(b)) && along(a, b)) maybe = top(maybe, d); }
+    return [sure, top(sure, maybe)];
   }
   // [true walking distance where the ground is loaded (this.ground: map id -> Ground), else the estimate; whether it passes an enemy town; the risk of its roads]
-  walked(a, b, est, side) {
+  walked(a, b, est, side, level) {
     const f = this.landOf(a[2], a[3], a[4]), g = this.ground?.[f]; if (!g?.yards || f !== this.landOf(b[2], b[3], b[4])) return [est, 0, 0]; const k = `${side},${a[2]},${a[3]},${a[4]},${b[3]},${b[4]}`, M = this.memo ||= new Map();
-    if (!M.has(k)) { const y = g.yards([a[3], a[4]], [b[3], b[4]], this.foesOn(f, side)); M.set(k, [y, y == null ? 0 : g.hits, y == null || !this.classic ? 0 : this.roads(g.last, a[2], side)]); } const [y, hit, d] = M.get(k); return [y ?? est, hit, d];
+    if (!M.has(k)) { const y = g.yards([a[3], a[4]], [b[3], b[4]], this.foesOn(f, side)); M.set(k, [y, y == null ? 0 : g.hits, y == null || !this.classic ? [0, 0] : this.roads(g.last, a[2], side), y == null || !this.classic ? 0 : g.peak(g.last, this.homeOn(f, side))]); }
+    // a road matched only by the way between its ends counts when the path itself enters areas above this level, or the hard ones near the cap
+    const [y, hit, d, peak] = M.get(k); return [y ?? est, hit, d[peak >= Math.min(level + 4, 50) ? 1 : 0]];
   }
   near(p, k, max) {
     const a = [p[2], p[3], p[4]], l = [], f = this.landOf(...a);
@@ -352,7 +369,7 @@ class World {
     for (const i of free) if (graphed(P(i))) {
       let l = this.near(P(i), this.groundAt(...P(i).slice(2, 5)) ? 12 : 7, 1800); if (l.length < 3) l = this.near(P(i), 5, 5000).map(([j, y]) => [j, y * (y > 2400 ? 1.2 : 1)]); if (!l.length) l = this.near(P(i), 3, 1e5);
       // on the old continents a gap in the ground map falls back to an estimate; elsewhere it usually means a cliff or the void
-      const join = (j, est) => { const [y, hit, d] = this.walked(P(i), P(j), (P(i)[2] > 1 || !this.classic && est > 550) && this.groundAt(...P(i).slice(2, 5)) ? null : est, side); if (y != null) put(i, j, y, hit, d); };
+      const join = (j, est) => { const [y, hit, d] = this.walked(P(i), P(j), (P(i)[2] > 1 || !this.classic && est > 550) && this.groundAt(...P(i).slice(2, 5)) ? null : est, side, o.level); if (y != null) put(i, j, y, hit, d); };
       for (const [j, y] of l) if (graphed(P(j))) join(j, y);
       if (i < n + 2 && this.groundAt(...P(i).slice(2, 5))) for (const [j, y] of this.near(P(i), 20, 3000)) if (graphed(P(j)) && !l.some(q => q[0] === j)) more.push([i, j, y / 1.35 / ground, () => join(j, y)]);
       // a dungeon door inside a cliff, with no real path from anywhere: estimate from the nearest stop
@@ -440,13 +457,14 @@ class World {
     // down from the Vindicaar and straight back up again is never another way
     const loop = r => { const i = r.steps.findIndex(s => s.k === 'portal' && this.aboard(s.from.m, s.from.x, s.from.y) && s.to.m === 1669); return i >= 0 && r.steps.slice(i + 1).some(s => this.aboard(s.to.m, s.to.x, s.to.y)); };
     const sig = r => r.steps.map(s => s.k + (s.k === 'walk' || s.k === 'fly' ? '' : s.to.i)).join('|'), res = [best], seen = new Set([sig(best)]);
-    const tryIt = (x, label) => { const r = this.route(S, G, { ...o, ...x }); if (r && !loop(r) && !seen.has(sig(r)) && r.time < Math.max(best.time * 2.6, best.time + 300)) { seen.add(sig(r)); r.label = label; res.push(r); } };
+    const trail = r => r.steps.map(s => s.k + s.path.map(p => p.i)).join('|'); // tells two walks apart by the places they pass
+    const tryIt = (x, label) => { const r = this.route(S, G, { ...o, ...x }); if (r && !loop(r) && (!seen.has(sig(r)) || o.pref === 'safe' && x.pref === 'fast' && trail(r) !== trail(best)) && r.time < Math.max(best.time * 2.6, best.time + 300)) { seen.add(sig(r)); r.label = label; res.push(r); } };
     if (best.steps.some(s => s.k === 'tele')) tryIt({ noTele: true }, 'No teleports');
     if (best.steps.some(s => s.wait)) tryIt({ noShip: true }, 'No boats or zeppelins');
     const major = best.steps.filter(s => s.k !== 'walk' && s.k !== 'fly' && s.k !== 'tele').sort((a, b) => b.t - a.t)[0];
     if (major) { const av = new Set(o.avoid); av.add(major.k === 'taxi' ? 'f' + major.to.i : 'l' + major.li); tryIt({ avoid: av }, 'Different way'); }
     if (o.pref !== 'simple') tryIt({ pref: 'simple' }, 'Fewer changes');
-    if (o.pref !== 'safe' && this.classic) tryIt({ pref: 'safe' }, 'Safer roads');
+    if (this.classic) o.pref === 'safe' ? tryIt({ pref: 'fast' }, 'Fastest') : tryIt({ pref: 'safe' }, 'Safer roads');
     const [f, ...rest] = res; return [f, ...rest.sort((a, b) => a.time - b.time).slice(0, 3)];
   }
 }

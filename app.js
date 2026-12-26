@@ -26,7 +26,7 @@ function load() {
   if (!mountsFor(st.v, st.level).includes(st.mount)) st.mount = defaultMount(st.v, st.level);
 }
 async function world(v) {
-  if (!worlds[v]) worlds[v] = fetch(`data/${v}.json?v=4`).then(r => { if (!r.ok) throw Error(r.status); return r.json(); }).then(d => new World(v, d)).catch(e => { delete worlds[v]; throw e; });
+  if (!worlds[v]) worlds[v] = fetch(`data/${v}.json?v=5`).then(r => { if (!r.ok) throw Error(r.status); return r.json(); }).then(d => new World(v, d)).catch(e => { delete worlds[v]; throw e; });
   return worlds[v];
 }
 const unzip = async r => new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());

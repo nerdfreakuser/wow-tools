@@ -59,8 +59,9 @@ const NOTE = {
   retail: { "Ny'alotha, the Waking City": 'opens in the Vale of Eternal Blossoms or in Uldum, whichever is under attack that week. This goes to the one in the Vale.', "The Unbinding of Kith'ix": "is entered from the Underbelly, below the back of the Vaults of Atal'Utek. This goes to the way down.", "Altar of Fangs": "is inside the Vaults of Atal'Utek.", 'The Venomous Abyss': "is inside the Vaults of Atal'Utek." }
 };
 for (const v of ['tbc', 'wrath', 'mop', 'retail']) for (const n of ['The Arcatraz', 'The Botanica', 'The Mechanar', 'Tempest Keep (The Eye)']) NOTE[v][n] = 'floats in the void off Netherstorm. You need to fly up to it or be summoned.';
-for (const v of ['mop', 'retail']) for (const n of ['The Vortex Pinnacle', 'Throne of the Four Winds', 'Blackwing Descent', 'The Bastion of Twilight', 'The Stonecore']) NOTE[v][n] = 'has its entrance high up. You need to fly there or be summoned.';
+for (const v of ['mop', 'retail']) for (const n of ['The Vortex Pinnacle', 'Throne of the Four Winds', 'Blackwing Descent', 'The Bastion of Twilight', 'The Stonecore', 'Firelands']) NOTE[v][n] = 'has its entrance high up. You need to fly there or be summoned.';
 for (const v of ['wrath', 'mop']) for (const n of ['Halls of Stone', 'Halls of Lightning']) NOTE[v][n] = 'is high up in the Storm Peaks. You need to fly there, or already have the flight path to Ulduar.';
+for (const v in NOTE) { NOTE[v]["Ruins of Ahn'Qiraj"] = 'is past the Scarab Wall: keep left. The Temple is to the right.'; }
 NOTE.retail['The Tidebound Grotto'] = "has its entrance under water, at the Wreck of Gral's Belly.";
 for (const v of ['mop', 'retail']) NOTE[v]['Throne of Thunder'] = 'is on the Isle of Thunder. This goes to your faction’s portal to the island, outside Shado-Pan Garrison.';
 const ALIAS = {
@@ -83,10 +84,16 @@ const ALIAS = {
   dorn: 'Dornogal', bora: 'Boralus', valdra: 'Valdrakken', cot: ['Caverns of Time', 'City of Threads'], lhc: "Light's Hope Chapel", brm: 'Blackrock Mountain', hyjal: ['Mount Hyjal', 'Hyjal Summit'], mounthyjal: ['Mount Hyjal', 'Hyjal Summit'], mh: 'Hyjal Summit', chillwind: 'Chillwind Camp'
 };
 // nicknames that mean something else in one version
-const ALIAS_IN = { retail: { cos: ['Court of Stars', 'The Culling of Stratholme'], mt: ["Magisters' Terrace", 'Mana-Tombs'], sv: ['The Stonevault', 'The Steamvault'] } };
+const ALIAS_IN = { retail: {
+  rlp: 'Ruby Life Pools', aof: 'Altar of Fangs', don: 'Den of Nalorakk', mr: 'Murder Row', bv: 'The Blinding Vale', tbv: 'The Blinding Vale', vsa: 'Voidscar Arena', tos: ['Temple of Sethraliss', 'Tomb of Sargeras'], kr: "Kings' Rest",
+  ws: 'Windrunner Spire', wrs: 'Windrunner Spire', npx: 'Nexus-Point Xenas', sott: 'Seat of the Triumvirate', brf: 'Blackrock Foundry', hm: 'Highmaul', nh: 'The Nighthold', tov: 'Trial of Valor', bod: "Battle of Dazar'alor", ep: 'The Eternal Palace', cn: 'Castle Nathria', sod: 'Sanctum of Domination', sfo: 'Sepulcher of the First Ones',
+  voti: 'Vault of the Incarnates', ats: 'Aberrus, the Shadowed Crucible', hoi: 'Halls of Infusion', doti: 'Dawn of the Infinite', psf: 'Priory of the Sacred Flame', cm: 'Cinderbrew Meadery', db: 'The Dawnbreaker', bh: 'Brackenhide Hollow', lou: 'Liberation of Undermine', mfo: 'Manaforge Omega', id: 'Iron Docks', sbg: 'Shadowmoon Burial Grounds',
+  aa: "Algeth'ar Academy", ak: 'Ara-Kara, City of Echoes', en: 'The Emerald Nightmare', av: 'The Azure Vault',
+  cos: ['Court of Stars', 'The Culling of Stratholme'], mt: ["Magisters' Terrace", 'Mana-Tombs'], sv: ['The Stonevault', 'The Steamvault'] } };
 // words added to a dungeon's name that don't change where it is: wings, sizes, difficulty
-const EXTRA = new Set('east west north south lib library cath cathedral arm arms armory armoury gy graveyard live living ud undead dead main side service entrance raid dungeon instance heroic hc mythic 10 25 40 10man 25man 40man man'.split(' '));
+const EXTRA = new Set('east west north south lib library cath cathedral arm arms armory armoury gy graveyard live living ud undead dead main side service entrance raid dungeon instance heroic hc mythic 10 25 40  10man 25man 40man man gate gates plus m'.split(' '));
 const DIGIT = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+const SHIP = [[500, 1470], [4727, 9862], [-2636, 8699]];
 const VERB = { walk: 'Ride', fly: 'Fly', taxi: 'Flight path', boat: 'Boat', zeppelin: 'Zeppelin', airship: 'Airship', portal: 'Portal', tele: 'Teleport', passage: 'Passage', tram: 'Tram', lift: 'Lift' };
 const clean = s => s.replace(/^(\w)/, c => c.toUpperCase()).replace(/ dock$| zeppelin tower$/, '');
 const mins = s => s < 55 ? Math.max(5, Math.round(s / 5) * 5) + ' sec' : Math.round(s / 60) + ' min';
@@ -135,7 +142,7 @@ class World {
     this.places = [];
     for (let i = d.nT; i < d.pts.length; i++) { const p = d.pts[i]; if (quest(p)) continue; this.places.push({ name: p[0], k: p[1], m: p[2], x: p[3], y: p[4], z: p[6] < 0 && p[1] !== 'z' ? this.zoneAt(p[2], p[3], p[4]) : p[6], n: norm(p[0]), ...p[7] }); } // p[7]: in, h and foot, see tools/fix-places.js
     // map notes about vendors: "Halfhill Cooking" is just Halfhill, and quartermasters stand in towns that are listed anyway
-    const job = / (Archaeology|Blacksmith|Cooking|Fishing|Mining|Tailoring|Flight Trainer|\S+ Quartermaster)$/, known = new Set(this.places.map(p => p.name));
+    const job = v === 'mop' || v === 'retail' ? / (Alchemy|Archaeology|Blacksmith|Cooking|Enchanting|Engineering|Fishing|Herbalism|Inscription|Jewelcrafting|Leatherworking|Mining|Skinning|Tailoring|Flight Trainer|\S+ Quartermaster)$/ : / (Archaeology|Blacksmith|Cooking|Fishing|Mining|Tailoring|Flight Trainer|\S+ Quartermaster)$/, known = new Set(this.places.map(p => p.name));
     this.places = this.places.filter(p => { if (p.name.startsWith('Steward of the Day')) return false; if (p.k !== 't' || !job.test(p.name)) return true; if (/Quartermaster$/.test(p.name)) return false; const n = p.name.replace(job, ''); if (known.has(n)) return false; known.add(n); p.name = n; p.n = norm(n); return true; });
     this.region_ = d.pts.slice(0, d.nT).map(p => this.region(p[2], p[3], p[4]));
     this.byRegion = {}; this.region_.forEach((r, i) => (this.byRegion[r] ||= []).push(i));
@@ -165,7 +172,9 @@ class World {
     return this.lands(p);
   }
   lands(p) { return [...new Set(p.map(q => this.landOf(...q)))].filter(f => LANDS[this.v].includes(f)); }
-  sameLand(a, b) { if (a[0] !== b[0]) return false; const p = this.land(...a), q = this.land(...b); return p === '0' || q === '0' || p === q; }
+  // Argus: the Vindicaar hangs above the ground; only its console and the beacons join the two
+  aboard(m, x, y) { return m === 1669 && SHIP.some(s => Math.hypot(s[0] - x, s[1] - y) < 200); }
+  sameLand(a, b) { if (a[0] !== b[0] || this.aboard(...a) !== this.aboard(...b)) return false; const p = this.land(...a), q = this.land(...b); return p === '0' || q === '0' || p === q; }
   // o: level and tome (the account-wide tome is known); without a level, anyone who can fly there at all
   canFly(m, x, y, o = {}) {
     const w = WINGS[this.v]?.[m]; if (w && o.level != null && o.level < w[o.tome ? 1 : 0]) return false;
@@ -244,6 +253,7 @@ class World {
       if (s) out.push([s + KB[p.k] + (this.v === 'retail' && p.m === 0 && p.x > 4600 ? 2 : 0), p]);
     }
     if (!out.length && !again) { // "sm cath", "naxx 25", "valley of 4 winds"
+      const cut = n.replace(/([a-z])(10|20|25|40)(?= |$)/g, '$1 $2'); if (cut !== n) return this.search(cut, lim); // "icc25"
       const w = n.split(' '), base = w.filter(x => !EXTRA.has(x)); let l = [];
       if (base.length && base.length < w.length) l = this.search(base.join(' '), lim, true).filter(p => p.k === 'd');
       return l.length || !/(^| )\d( |$)/.test(n) ? l : this.search(w.map(x => /^\d$/.test(x) ? DIGIT[x] : x).join(' '), lim, true);
@@ -259,7 +269,7 @@ class World {
   // the side a town belongs to, going by its flight masters
   townOf(p) { if (p.f === undefined) { const l = this.pts.filter((q, i) => i < this.nT && q[2] === p.m && (q[1] === 'f' || q[1] === 'w') && q[0] === p.name && Math.hypot(q[3] - p.x, q[4] - p.y) < 400 && q[5]); p.f = l.length && l.every(q => q[5] === l[0][5]) ? l[0][5] : 'n'; } return p.f; }
   nameOf(i, city, side) {
-    const p = this.pts[i]; if (!city && p[1] === 'f') return p[0];
+    const p = this.pts[i]; if (this.aboard(p[2], p[3], p[4])) return 'the Vindicaar'; if (!city && p[1] === 'f') return p[0];
     let b = null, d = 900; for (const q of this.places) if (q.m === p[2] && (q.k === 'c' || (!city && q.k === 't' && p[1] !== 'l'))) { const e = Math.hypot(q.x - p[3], q.y - p[4]); if (e < d && !(e > 250 && side && !'n'.includes(this.townOf(q)) && this.townOf(q) !== side)) { d = e; b = q; } }
     return b ? b.name : this.zoneName(p[2], p[3], p[4], p[6]);
   }
@@ -314,9 +324,11 @@ class World {
       for (const [j, y] of l) if (graphed(P(j))) join(j, y);
       // a dungeon door inside a cliff, with no real path from anywhere: estimate from the nearest stop
       if (!this.classic && P(i)[2] < 2 && !xw[i] && (i === n ? S : i === n + 1 ? G : {}).k === 'd') for (const [j, y] of this.near(P(i), 1, 1700)) if (graphed(P(j))) put(i, j, y);
+      // Argus is broken ground that the map can't follow everywhere, and a zone's pin is only its middle: estimate those too
+      if (this.v === 'retail' && !xw[i] && (P(i)[2] === 1669 || (i === n ? S : i === n + 1 ? G : {}).k === 'z')) for (const [j, y] of this.near(P(i), 1, 1700)) if (graphed(P(j))) put(i, j, y);
       for (const j of free) if (j > i && P(j)[2] === P(i)[2] && graphed(P(j)) && this.landOf(...P(j).slice(2, 5)) === this.landOf(...P(i).slice(2, 5)) && this.sameLand(P(i).slice(2, 5), P(j).slice(2, 5))) { const d = Math.hypot(P(i)[3] - P(j)[3], P(i)[4] - P(j)[4]); if (d < 2200) join(j, d * (d < 1000 ? 1.3 : 1.7)); }
     }
-    const zoneGoal = G.k === 'z', gz = G.z, inZone = i => { if (!zoneGoal || i >= n) return false; const p = pts[i]; if (p[6] !== gz || p[2] !== G.m) return false; const zn = this.groundAt(p[2], p[3], p[4])?.zoneAt?.(p[3], p[4]); if (zn && zn !== this.zones[gz][0] && this.zones.some(q => q[0] === zn)) return false; if (p[1] === 'f') return true; const z = this.zones[gz]; return Math.abs(p[3] - (z[2] + z[4]) / 2) < (z[4] - z[2]) * .4 && Math.abs(p[4] - (z[3] + z[5]) / 2) < (z[5] - z[3]) * .4; };
+    const zoneGoal = G.k === 'z', gz = G.z, inZone = i => { if (!zoneGoal || i >= n) return false; const p = pts[i]; if (p[6] !== gz || p[2] !== G.m || this.aboard(p[2], p[3], p[4])) return false; const zn = this.groundAt(p[2], p[3], p[4])?.zoneAt?.(p[3], p[4]); if (zn && zn !== this.zones[gz][0] && this.zones.some(q => q[0] === zn)) return false; if (p[1] === 'f') return true; const z = this.zones[gz]; return Math.abs(p[3] - (z[2] + z[4]) / 2) < (z[4] - z[2]) * .4 && Math.abs(p[4] - (z[3] + z[5]) / 2) < (z[5] - z[3]) * .4; };
     // states: 0..N-1 on the ground, N..2N-1 in the air on a taxi
     const cost = new Float64Array(2 * N).fill(Infinity), prev = new Int32Array(2 * N).fill(-1), via = new Array(2 * N), done = new Uint8Array(2 * N);
     cost[n] = 0;
@@ -326,7 +338,7 @@ class World {
       const go = (v, w, e) => { if (!done[v] && c + w < cost[v]) { cost[v] = c + w; prev[v] = u; via[v] = e; } };
       if (u >= N) { const i = u - N; if (i < n) for (const [j, l] of g.taxi[i]) go(N + j, l / TAXI + (avoid.has('f' + j) && 1e5), { k: 'taxi', t: l / TAXI }); if (!avoid.has('f' + i)) go(i, 3, { k: 'land', t: 3 }); continue; }
       const p = P(u), a = [p[2], p[3], p[4]];
-      const walkTo = (j, y, d) => { const r = Math.floor(d / band) % 4; go(j, y / ground * (o.pref === 'safe' ? DF[r] : 1) , { k: 'walk', t: y / ground, y, d: r }); };
+      const walkTo = (j, y, d) => { if (G.air && j === n + 1) return; const r = Math.floor(d / band) % 4; go(j, y / ground * (o.pref === 'safe' ? DF[r] : 1) , { k: 'walk', t: y / ground, y, d: r }); };
       if (u === n) for (const [j, label, t, id] of tele) go(j, t + hop, { k: 'tele', t, label, id });
       if (inZone(u)) go(n + 1, 0, { k: 'in', t: 0 });
       if (u < n) {
@@ -339,7 +351,7 @@ class World {
       const onGraph = graphed(p), fly = M[2] && this.canFly(...a, o);
       if (!onGraph || fly) {
         const r = reg(u), F = fly ? M[2] : ground, f = fly ? 1.05 : 1.35, take = fly ? 4 : 0;
-        const each = j => { if (j === u) return; const q = P(j), d = Math.hypot(q[3] - p[3], q[4] - p[4]); if (!fly && p[2] < 2 && !this.sameLand(a, q.slice(2, 5))) return; if (!(fly && d > 150) && (onGraph || graphed(q) || sky(p) !== sky(q))) return; const t = d * f / F + (d > 150 ? take : 0); go(j, t, { k: fly && d > 150 ? 'fly' : 'walk', t, y: d * f, d: 0 }); };
+        const each = j => { if (j === u) return; const q = P(j), d = Math.hypot(q[3] - p[3], q[4] - p[4]), up = fly && (d > 150 || G.air && j === n + 1 || S.air && u === n); if (G.air && j === n + 1 && !up || this.aboard(...a) !== this.aboard(q[2], q[3], q[4])) return; if (!fly && p[2] < 2 && !this.sameLand(a, q.slice(2, 5))) return; if (!up && (onGraph || graphed(q) || sky(p) !== sky(q))) return; const t = d * f / F + (up || d > 150 ? take : 0); go(j, t, { k: up ? 'fly' : 'walk', t, y: d * f, d: 0 }); };
         for (const j of this.byRegion[r] || []) each(j);
         for (const j of free) if (reg(j) === r) each(j);
       }
@@ -371,9 +383,9 @@ class World {
     const tz = s.to.z >= 0 ? s.to.z : this.zoneAt(s.to.m, s.to.x, s.to.y), to = this.label(s.to), at = this.coords(s.to.m, s.to.x, s.to.y, tz), zn = this.zoneName(s.to.m, s.to.x, s.to.y, tz), spot = at ? `${zn} ${at}` : zn, V = s.k === 'walk' ? (MOUNTS[mount][1] > 7 ? 'Ride' : 'Run') : VERB[s.k];
     if (s.k === 'taxi') return [`Take the flight path to ${to}`, `Flight master in ${this.label(s.from)}` + (s.via.length ? `. Passes ${s.via.map(v => this.label(v)).join(', ')}` : ''), 'f' + s.to.i, 'Flight: ' + to];
     if (s.k === 'walk' || s.k === 'fly') {
-      const nx = next && { taxi: 'the flight master', boat: 'the dock', zeppelin: 'the zeppelin tower', airship: 'the airship', portal: 'the portal', passage: 'the passage', tram: 'the Deeprun Tram', lift: 'the lift' }[next.k];
+      const nx = next && { taxi: 'the flight master', boat: 'the dock', zeppelin: 'the zeppelin tower', airship: 'the airship', portal: 'the portal', passage: 'the passage', tram: 'the Deeprun Tram', lift: 'the lift' }[next.k], ship = nx && this.aboard(s.to.m, s.to.x, s.to.y);
       const via = [...new Set(s.via.filter(v => !s.real || s.real.pts.some((p, i, a) => { const q = a[i + 1] || p, X = q[0] - p[0], Y = q[1] - p[1], L = X * X + Y * Y, t = L ? Math.max(0, Math.min(1, ((v.x - p[0]) * X + (v.y - p[1]) * Y) / L)) : 0; return Math.hypot(v.x - p[0] - t * X, v.y - p[1] - t * Y) < 160; })).map(v => this.label(v)))].filter(n => ![to, this.label(s.from)].some(o => bare(o) === bare(n))).slice(0, 4);
-      return [last && s.to.kind === 'g' ? `${V} to ${s.to.name}` : nx ? `${V} to ${nx} ${s.to.kind === 'x' ? '' : 'in ' + this.nameOf(s.to.i, s.to.kind === 'l', s.to.side)}`.trim() : `${V} to ${to}`, (at ? `${spot} on the map` : spot) + (via.length ? `, by way of ${via.join(', ')}` : '') + (last && s.to.in ? `. That is the way in; the dungeon’s portal is about ${Math.max(10, Math.round(Math.hypot(s.to.in[0] - s.to.x, s.to.in[1] - s.to.y) / 10) * 10)} yards further inside` : ''), null];
+      return [last && s.to.kind === 'g' ? `${V} to ${s.to.name}` : ship ? `${V} to the ${/Console/.test(next.hint) ? 'Navigation Console' : 'portal'} on the Vindicaar` : nx && /^Use the Lightforged Beacon at/.test(next.hint || '') ? `${V} to the Lightforged Beacon at ${this.pts[s.to.i][0]}` : nx ? `${V} to ${nx} ${s.to.kind === 'x' ? '' : 'in ' + this.nameOf(s.to.i, s.to.kind === 'l', s.to.side)}`.trim() : `${V} to ${to}`, (at ? `${spot} on the map` : spot) + (via.length ? `, by way of ${via.join(', ')}` : '') + (last && s.to.in ? `. That is the way in; the dungeon’s portal is about ${Math.max(10, Math.round(Math.hypot(s.to.in[0] - s.to.x, s.to.in[1] - s.to.y) / 10) * 10)} yards further inside` : ''), null];
     }
     if (s.k === 'tele') return [`Use ${s.label === 'Mage teleport' ? 'Teleport: ' + s.to.name : s.label}`, `Takes you to ${s.to.name}`, s.tid ? 't' + s.tid : null, s.label === 'Mage teleport' ? 'Teleport: ' + s.to.name : s.label];
     const dest = s.bn && !/dock|within|travel to|^enter|^exit|^leave|captain|tunnel to|traverse|teleport to|sanctum|earthshrine/i.test(s.bn) ? clean(s.bn) : this.nameOf(s.to.i, true, s.to.side);

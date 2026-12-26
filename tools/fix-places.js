@@ -42,7 +42,9 @@ const ENTRY=[['Uldaman',ALL,0,-6092,-3139],['Wailing Caverns',ALL,1,-786,-1988],
 // Where someone without a flying mount can get to, when the portal itself is cut off on the ground map
 const ONFOOT=[['Hellfire Ramparts',BC,-379,3104],['The Nexus',['wrath','mop','retail'],3938,7079]];
 // Doors in the air: only a flying mount gets there
-const AIR=['The Vortex Pinnacle','Throne of the Four Winds','Blackwing Descent','The Bastion of Twilight','The Stonecore'];
+const AIR=['The Vortex Pinnacle','Throne of the Four Winds','Blackwing Descent','The Bastion of Twilight','The Stonecore','Firelands'];
+// Argus: the Lightforged beacons, from the game's TaxiNodes and TaxiPath tables. Two in the Antoran Wastes are not there every day, so they are left out
+const BEACON=[['Krokul Hovel',986,1712,'Krokuun'],['Shattered Fields',1081,2276,'Krokuun'],['Destiny Point',1437,1444,'Krokuun'],['Conservatory of the Arcane',5765,9494,'Eredath'],['Shadowguard Incursion',5546,10563,'Eredath'],["Triumvirate's End",4983,9823,'Eredath'],["Prophet's Reflection",6307,10117,'Eredath'],['City Center',5417,10013,'Eredath'],["Hope's Landing",-2935,8798,'Antoran Wastes']],SHIPS={Krokuun:[500,1470],Eredath:[4727,9862],'Antoran Wastes':[-2636,8699]};
 for(const v of ALL){const d=JSON.parse(fs.readFileSync(file(v))),n=d.pts.length;let moved=0,added=0;
   const box=(m,x,y,name)=>d.zones.findIndex(q=>q[1]===m&&q[0]===name&&x>=q[2]&&x<=q[4]&&y>=q[3]&&y<=q[5]);
   const cut=REMOVE.filter(r=>r[1].includes(v)).map(r=>r[0]);d.pts=d.pts.filter((p,i)=>i<d.nT||!(p[1]==='d'&&cut.includes(p[0])));
@@ -63,4 +65,15 @@ for(const v of ALL){const d=JSON.parse(fs.readFileSync(file(v))),n=d.pts.length;
     const i=box(p[2],p[3],p[4],want);if(i>=0){p[6]=i;moved++}else if(p[6]<0)console.log('no zone for',v,p[0],want)}
   // the housing areas have a way in but none out, though the portal works both ways
   if(v==='retail')for(const l of d.links.slice()){const [a,b]=l;if([2735,2736].includes(d.pts[b][2])&&!d.links.some(q=>q[0]===b&&q[1]===a))d.links.push([b,a,l[2],l[3],l[4],l[5],d.pts[a][0]||'',''])}
+  // travel points sit before the places, and only travel points are referred to by number
+  const stop=(m,x,y,name,z)=>{let i=d.pts.findIndex((p,i)=>i<d.nT&&p[1]==='l'&&p[2]===m&&Math.hypot(p[3]-x,p[4]-y)<30);if(i<0){i=d.nT++;d.pts.splice(i,0,[name,'l',m,x,y,'n',z])}return i};
+  const link=(a,b,f,to,hint)=>{const l=d.links.find(l=>l[0]===a&&l[1]===b&&l[3]===f);if(l){l[6]=to;l[7]=hint}else d.links.push([a,b,'portal',f,12,0,to,hint])};
+  // ways back that the build misses: the game's WaypointNode table names both, but gives no usable far end
+  if(PANDA.includes(v))link(stop(732,-604,1388),stop(1,2043,-4396),'h','Orgrimmar',"Take the portal from Hellscream's Grasp to Orgrimmar");
+  if(v==='retail'){
+    link(stop(2374,-4358,800),stop(2222,-1723,1283),'n','Oribos','Take the Waystone in the Geometric Cavern to Oribos. It opens with the quest This Old Waystone');
+    const zi=n=>d.zones.findIndex(q=>q[0]===n&&q[1]===1669),ship=Object.fromEntries(Object.entries(SHIPS).map(([z,[x,y]])=>[z,stop(1669,x,y,'Vindicaar',zi(z))])),at=BEACON.map(([n,x,y,z])=>[stop(1669,x,y,n,zi(z)),n,z]),g=ground(1669).as(v),on=i=>Object.values(SHIPS).some(s=>Math.hypot(s[0]-d.pts[i][3],s[1]-d.pts[i][4])<200);
+    for(const [i,n,z] of at){d.pts[i][0]=n;for(const s of Object.values(ship))link(s,i,'n',n,`Use the Navigation Console on the Vindicaar to go down to ${n}`);link(i,ship[z],'n','the Vindicaar',`Use the Lightforged Beacon at ${n} to go up to the Vindicaar`)}
+    d.walk=d.walk.filter(([a,b])=>d.pts[a][2]!==1669||on(a)===on(b));
+    for(const [i,,z] of at)for(const [j,,y] of at)if(i<j&&z===y&&!d.walk.some(w=>w[0]===i&&w[1]===j)){const q=g.yards(d.pts[i].slice(3,5),d.pts[j].slice(3,5));if(q!=null)d.walk.push([i,j,Math.round(q),0,0])}}
   fs.writeFileSync(file(v),JSON.stringify(d));console.log(v,'zones corrected',moved,'places added',added,'total',n,'→',d.pts.length)}

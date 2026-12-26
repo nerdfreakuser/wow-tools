@@ -37,7 +37,7 @@ Needs Python with numpy, scipy, numba and Pillow. In a working folder put a fold
 1. `extract.py <land>`, `solve.py <land>`: works out where you can stand and walk
 2. `node short.js <ground folder>/ 1 w` lists links that look too short or are cut; `carve.py <land>` traces the cut ones in 3D (only the old continents needed it)
 3. `pack.py <land>` writes `ground/`, `render.py <land>` writes `maps/`, then `render.py index` lists them
-4. `tools/measure.js`, `tools/fix-places.js` and the tests
+4. `tools/measure.js`, `tools/fix-places.js` and the tests (`node tools/test-back.js retail h 0/4` and so on checks that every place has a way back)
 
 `LANDS` in `engine.js` says which lands each version uses.
 

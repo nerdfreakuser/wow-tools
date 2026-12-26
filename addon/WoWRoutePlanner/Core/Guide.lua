@@ -7,6 +7,7 @@ local AHEAD = 18     -- the next instruction shows this far before the turn
 local BEND = 9       -- the arrow swings to the next bend this far before it
 local STRAY = 70     -- further than this from the path is off course
 local ARRIVE = 20
+local OVER = 30       -- close enough when flying in from above
 local DOCK = 40       -- ships stop a little way off the end of the dock
 local sqrt, atan2, min, max, huge = math.sqrt, math.atan2, math.min, math.max, math.huge
 
@@ -41,6 +42,9 @@ local function pointAt(step, at)
     end
     return pts[#pts]
 end
+
+-- No written path to keep to: flying, or land the website has no path for. The arrow points straight at each stop in turn.
+local function direct(step) return step.path and #step.says == 0 end
 
 ---------------------------------------------------------------------------
 -- Starting, stopping, moving on
@@ -184,6 +188,27 @@ function RP:Track()
         local i, along = rejoin(self, n, w, land)
         if i and not held then self:GoToStep(i, along) return self:Track() end
         self:Aim({ land = step.land }, n, w, land, step)
+        return
+    end
+    if direct(step) then
+        local d, at = nearest(step, n, w, 0, step.length)
+        if self.fresh and not held then -- loaded part way through the trip
+            if d <= STRAY then self.along = at
+            else
+                local i, along = rejoin(self, n, w, land)
+                if i and i ~= self.step then self.fresh = nil; self:GoToStep(i, along) return self:Track() end
+            end
+        end
+        self.fresh, self.off = nil, nil
+        local pts, k = step.path, 2
+        while k < #pts and pts[k].at <= self.along + 1 do k = k + 1 end
+        local yards = dist(n, w, pts[k])
+        if yards < (step.kind == "fly" and OVER or ARRIVE) and not held then
+            if k == #pts then self:GoToStep(self.step + 1) else self.along = pts[k].at + 1 end
+            return self:Track()
+        end
+        self.along = max(pts[k - 1].at, pts[k].at - yards)
+        self:Aim({ n = pts[k].n, w = pts[k].w, land = step.land }, n, w, land, step)
         return
     end
     if not held then

@@ -1,7 +1,7 @@
-## Interface: 16001
+## Interface: 120107, 11509, 16001, 20506, 38002, 50504
 ## Title: |cffffd166Route Planner|r
 ## Notes: Paste a route from the Route Planner website and follow the arrow, turn by turn. Type /route to start.
-## Version: 1.0.0
+## Version: 1.1.0
 ## X-Website: https://nerdfreakuser.github.io/wow-tools/
 ## X-License: GPL-3.0
 ## IconTexture: Interface\AddOns\WoWRoutePlanner\Media\icon

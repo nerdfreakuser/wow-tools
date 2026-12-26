@@ -1,8 +1,16 @@
 -- Route Planner: events, errors and saved settings
 local _, RP = ...
 
-RP.version = "1.0.0"
-RP.game = "forever" -- the game version, as the website names it
+RP.version = "1.1.0"
+
+-- the game version, as the website names it; nil where the website has no routes
+local build = select(4, GetBuildInfo())
+RP.game = build >= 100000 and "retail"
+    or build >= 50000 and build < 60000 and "mop"
+    or build >= 30000 and build < 40000 and "wrath"
+    or build >= 20000 and build < 30000 and "tbc"
+    or build >= 16000 and build < 20000 and "forever"
+    or build < 16000 and "era" or nil
 
 function RP:Print(msg)
     DEFAULT_CHAT_FRAME:AddMessage("|cffffd166Route Planner|r " .. tostring(msg))
@@ -27,7 +35,7 @@ end
 
 -- The game can hand addons "secret" values that raise an error when used
 local function known(v)
-    if v == nil or (issecretvalue and issecretvalue(v)) then return nil end
+    if issecretvalue and issecretvalue(v) then return nil end -- first: even comparing one is an error
     return v
 end
 

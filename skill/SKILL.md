@@ -37,10 +37,10 @@ Add `--code` when the player asks for a code, an import string, waypoints, or an
 node scripts/route.cjs "thelsamar" "menethil" --version forever --faction alliance --level 24 --no-flights --code addon --save route.txt
 ```
 
-- `--code addon` is for the free Route Planner addon, WoW Forever only: type `/route` in the game and press Ctrl+V. If they don't have it yet, it's at https://nerdfreakuser.github.io/wow-tools/addon.html
+- `--code addon` is for the free Route Planner addon, in any version: type `/route` in the game and press Ctrl+V. If they don't have it yet, or it says the route is for another version (they have the old Forever-only addon), the latest is at https://nerdfreakuser.github.io/wow-tools/addon.html
 - `--code tomtom` is for the TomTom addon in any version: type `/ttpaste`, paste, press Paste. TomTom heads for the nearest point next, not the next in order.
 
-In Forever, use `addon` unless they mention TomTom. Otherwise use `tomtom`.
+Use `addon` unless they mention TomTom.
 
 Put the code in a code block by itself, so it has a copy button. Copy it from the output character for character: don't wrap, shorten, tidy or re-order it, and don't fix the `%` signs or numbers. The TomTom list runs from the end of the trip to the start on purpose. The addon rejects a code with a wrong character, but TomTom has no such check and would quietly send the player to the wrong spot. So if you can give the player files, also give them the one written by `--save`, especially for a long TomTom list.
 

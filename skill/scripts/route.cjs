@@ -15,7 +15,7 @@ node route.cjs --find "<place>" --version V      list places that match a name
   --no-flights                           has no flight paths yet
   --brief                                leave out the walking directions
   --code      addon | tomtom             also print the best route as text to paste into the game;
-                                         needs --faction. addon = our Route Planner addon, forever only
+                                         needs --faction. addon = our Route Planner addon
   --save      file                       write that text to a file as well, so it can be handed over unchanged
   --without   ids                        steps the player can't use, from the [brackets], comma separated
 
@@ -53,7 +53,6 @@ const cls = (o.class || '').toLowerCase().replace(/^death ?knight$/, 'dk');
 if (cls && !['mage', 'druid', 'dk', 'shaman', 'monk', 'warrior', 'paladin', 'hunter', 'rogue', 'priest', 'warlock', 'demonhunter', 'evoker'].includes(cls.replace(/ /g, ''))) stop(`Unknown class "${o.class}".`);
 const f = o.faction == null ? null : { a: 'a', ally: 'a', alliance: 'a', h: 'h', horde: 'h' }[o.faction.toLowerCase()]; if (f === undefined) stop('--faction is alliance or horde.');
 const code = (o.code || '').toLowerCase(); if (code && !['addon', 'tomtom'].includes(code)) stop('--code is addon or tomtom.');
-if (code === 'addon' && v !== 'forever') stop(`The Route Planner addon only works in WoW Forever. For ${V.name}, use --code tomtom.`);
 if (code && !f) stop('--code needs --faction, because the two sides get different routes.');
 if (o.save && !code) stop('--save goes with --code.');
 const find = q => {

@@ -45,13 +45,13 @@ The other versions use the same land with the parts only Forever has closed off 
 
 ## In-game addon
 
-`addon.html` offers `downloads/WoWRoutePlanner.zip`, a WoW Forever addon that follows a route pasted from the site. Its source is `addon/WoWRoutePlanner/`. The pasted line is written by `journey.js` and read by `Core/Journey.lua`, so change both together. To test and rebuild (needs LuaJIT):
+`addon.html` offers `downloads/WoWRoutePlanner.zip`, an addon for every version that follows a route pasted from the site. Its source is `addon/WoWRoutePlanner/`. The pasted line is written by `journey.js` and read by `Core/Journey.lua`, so change both together. To test and rebuild (needs LuaJIT):
 
-    node tools/addon-routes.js routes.txt 160 0/4
+    node tools/addon-routes.js routes.txt 160 0/4 forever
     luajit tools/test-addon.lua routes.txt
     python tools/make-addon.py
 
-`0/4` is the first of four parts, which can run at the same time.
+`forever` can be any version. `0/4` is the first of four parts, which can run at the same time.
 
 ## Claude skill
 

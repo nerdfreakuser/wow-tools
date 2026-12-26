@@ -81,9 +81,9 @@ function ways(s, i) {
 }
 // the buttons that take the route into the game
 function ingame(r, ts) {
-  const ours = st.v === 'forever', way = Journey.forTomTom(W, r, ts); if (!ours && !way) return '';
-  return `<div class="ingame"><h3>Follow it in the game</h3><div>${ours ? '<button type="button" class="gold" id="forwow">Copy for WoW</button>' : ''}${way ? '<button type="button" class="gold plain" id="fortt">Copy for TomTom</button>' : ''}</div>` +
-    `<p>${ours ? 'Paste it into our free <a href="addon.html">Route Planner addon</a> and follow the arrow, turn by turn.' + (way ? ' Or type <code>/ttpaste</code> in TomTom and paste it there.' : '') : 'With the TomTom addon, type <code>/ttpaste</code> in the game, paste, and press Paste.'}</p></div>`;
+  const way = Journey.forTomTom(W, r, ts);
+  return `<div class="ingame"><h3>Follow it in the game</h3><div><button type="button" class="gold" id="forwow">Copy for WoW</button>${way ? '<button type="button" class="gold plain" id="fortt">Copy for TomTom</button>' : ''}</div>` +
+    `<p>Paste it into our free <a href="addon.html">Route Planner addon</a> and follow the arrow, turn by turn.${way ? ' Or type <code>/ttpaste</code> in TomTom and paste it there.' : ''}</p></div>`;
 }
 function show() {
   const { a, b } = routes, r = routes[sel];
@@ -104,11 +104,11 @@ const needsFlying = (a, b) => !(MOUNTS[st.mount] || MOUNTS.foot)[2] && ['tbc', '
 function drawMaps(r, a, b) {
   const segs = {}, order = [], add = (m, k) => { if (!segs[k]) { segs[k] = { m, pts: [], lines: [], k }; order.push(k); } return segs[k]; };
   const key = p => W.sheet(p.m, p.x, p.y);
-  if (r) for (const s of r.steps) { let prev = null; s.path.forEach(p => { const g = add(p.m, key(p)); g.pts.push(p); if (prev && key(prev) === key(p) && s.k !== 'tele') g.lines.push([prev, p, s.k, s]); prev = p; }); }
+  if (r) for (const s of r.steps) { let prev = null; s.path.forEach(p => { const g = add(p.m, key(p)); g.pts.push(p); if (prev && s.k !== 'tele') { const o = segs[key(prev)]; if (o === g) g.lines.push([prev, p, s.k, s]); else if (prev.m === p.m && ['walk', 'fly', 'taxi', 'boat', 'zeppelin', 'airship'].includes(s.k)) for (const q of [o, g]) { q.lines.push([prev, p, s.k, s]); q.across = true; } } prev = p; }); }
   else for (const p of [a, b]) if (p) add(p.m, key(p)).pts.push(p);
   const last = order.length - 1; const seen = new Set();
   const span = g => { const X = g.pts.map(p => p.x), Y = g.pts.map(p => p.y); return Math.max(Math.max(...X) - Math.min(...X), Math.max(...Y) - Math.min(...Y)); };
-  let list = order.map(k => segs[k]); if (list.length > 2) list = list.filter((g, i) => i === 0 || i === last || span(g) > 700).slice(0, 5);
+  let list = order.map(k => segs[k]); if (list.length > 2) list = list.filter((g, i) => i === 0 || i === last || g.across || span(g) > 700).slice(0, 8);
   live.length = 0; $('maps').innerHTML = list.map((g, i) => hasTiles(g) ? `<div class="map real" data-n="${i}" style="aspect-ratio:600/${list.length > 2 ? 330 : list.length > 1 ? 400 : 620}"></div>` : map(g, a, b, r, list.length)).join('');
   list.forEach((g, i) => { if (hasTiles(g)) live.push(new RealMap($('maps').querySelector(`[data-n="${i}"]`), tiles[land(g)], g, { file: land(g), W, a, b, r, side: st.side, esc })); });
 }

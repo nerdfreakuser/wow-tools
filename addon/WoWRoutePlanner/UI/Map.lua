@@ -116,7 +116,7 @@ function RP:OpenMap()
     if InCombatLockdown() then return self:Print("The map can't be opened by addons in combat.") end
     local map = C_Map.GetBestMapForUnit("player")
     if not map then return end
-    if C_Map.OpenWorldMap then C_Map.OpenWorldMap(map) elseif OpenWorldMap then OpenWorldMap(map) end
+    if C_Map.OpenWorldMap then C_Map.OpenWorldMap(map) elseif OpenWorldMap then OpenWorldMap(map) end -- the second is Classic's
 end
 
 ---------------------------------------------------------------------------

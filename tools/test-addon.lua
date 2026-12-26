@@ -65,6 +65,10 @@ Menu.CreateTitle, Menu.CreateButton, Menu.CreateCheckbox, Menu.CreateRadio = ite
 function Menu:CreateDivider() end
 MenuUtil = { CreateContextMenu = function(_, build) W.menu = setmetatable({ items = {} }, Menu); build(nil, W.menu) end }
 
+local GAME = io.open(arg[1]):read("*l"):match("WTJ1;%d+;V,(%w+),")
+local BUILD = ({ forever = 16001, era = 11509, tbc = 20506, wrath = 38002, mop = 50504, retail = 120107 })[GAME]
+function GetBuildInfo() return "x", "1", "today", BUILD end
+if GAME ~= "forever" and GAME ~= "retail" then C_Map.OpenWorldMap = nil; OpenWorldMap = function(id) assert(id) end end
 local RP = {}
 local function load()
     for line in io.lines(ROOT .. "WoWRoutePlanner.toc") do
@@ -124,7 +128,7 @@ for line in io.lines(arg[1]) do local a, b, side, note, code = line:match("^(.-)
 -- every route, on foot and mounted with a wobbly hand
 local worstAll, worstName, total = 0, "", 0
 for i, r in ipairs(routes) do
-    for _, run in ipairs({ { 7, 0 }, { 14, 0.5 } }) do
+    for _, run in ipairs(r.code:find(";S,fly,") and { { 14, 0.5 }, { 65, 0.3 } } or { { 7, 0 }, { 14, 0.5 } }) do
         local j, why = RP:ReadJourney(r.code)
         if not j then check(r.name .. " reads", false, why) break end
         local first = j.steps[1]
@@ -149,11 +153,12 @@ check("TomTom list", refused("/way #1437 1 2 x", "TomTom"))
 check("newer code", refused("WTJ2;1;x", "newer"))
 local function sealed(body) local h = 7; for i = 1, #body do h = (h * 31 + body:byte(i)) % 1000003 end; return "WTJ1;" .. h .. ";" .. body end
 check("seals like the website", sealed(good:match("WTJ1;%d+;(.*)")) == good)
-check("other game", refused(sealed("V,era,a,A,B,5;S,tele,1,x,;B,0,1,2"), "Classic Era"))
+check("other game", refused(sealed("V," .. (GAME == "era" and "mop" or "era") .. ",a,A,B,5;S,tele,1,x,;B,0,1,2"), GAME == "era" and "Mists" or "Classic Era"))
 for _, body in ipairs({ "V,forever,a,A,B,5", "V,forever,a,A,B,5;S,walk,1,x,", "V,forever,a,A,B,5;S,walk,1,x,;P,0,1,2", "V,forever,a,A,B,5;S,walk,1,x,;P,0,1,2,nan,3", "V,forever,a,A,B,5;I,1,x,", "V,forever,a,A,B,5;S,evil,1,x,;B,0,1,2" }) do
+    body = body:gsub("forever", GAME)
     check("broken body refused", refused(sealed(body), "couldn't be read"), body)
 end
-local j = RP:ReadJourney(sealed("V,forever,a,A,%7cTx%7c%c3%a9,5;S,tele,1,%7cHlink%7c,;B,0,1,2"))
+local j = RP:ReadJourney(sealed("V," .. GAME .. ",a,A,%7cTx%7c%c3%a9,5;S,tele,1,%7cHlink%7c,;B,0,1,2"))
 check("pasted text can't add links", j and j.to == "||Tx||\195\169" and j.steps[1].text == "||Hlink||", j and j.to)
 
 -- the paste window
@@ -186,6 +191,17 @@ W.time = W.time + 60; put(onPath(0.6)); RP:StartJourney(RP:ReadJourney(good)); f
 local along = RP.along; RP = {}; frames = {}; load(); fire("PLAYER_LOGIN"); tick(0.2)
 check("carries on after a relog", RP.journey and math.abs(RP.along - along) < 30, RP.along)
 
+-- flying round a mountain is not "off the path", and the stop still counts from above
+do
+    local was = RP.journey
+    local fly = RP:ReadJourney(sealed("V," .. GAME .. ",a,A,B,5;S,fly,60,Fly to X,;P,0,0,0,3000,0;S,portal,9,Portal,;A,0,3000,0;B,1,9,9;S,fly,60,Fly to Y,;P,1,9,9,0,3000"))
+    put({ n = 0, w = 0, land = 0 }); RP:StartJourney(fly); tick(0.2); W.n, W.w = 1500, 900; tick(0.2)
+    check("no nagging in the air", not RP.off and not RP:Now().off and RP.goal.angle and RP.step == 1)
+    W.n, W.w = 2980, 10; tick(0.2); check("reaches a stop from above", RP.step == 2, RP.step)
+    W.n, W.w, W.land = 9, 9, 1; tick(0.2); check("on through the portal", RP.step == 3, RP.step)
+    W.w = 3000; tick(0.2); check("flight ends the trip", RP.arrived)
+    RP:StartJourney(was); put(onPath(0.6)); for _ = 1, 3 do tick(0.2) end
+end
 -- secret values, dungeons, dying facing
 issecretvalue = function(v) return v == W.n end; tick(0.2); check("copes with a hidden position", RP.goal.note ~= nil); issecretvalue = nil
 W.inside = true; tick(0.2); check("pauses in a dungeon", RP.goal.note:find("outside") ~= nil, RP.goal.note)

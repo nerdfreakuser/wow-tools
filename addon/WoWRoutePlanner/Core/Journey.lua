@@ -90,6 +90,7 @@ function RP:ReadJourney(text)
         self:Error("read journey", err)
         return nil, "This route couldn't be read. Copy it again from the website."
     end
+    if not self.game then return nil, "The website has no routes for this version of the game yet." end
     if journey.game ~= self.game then
         return nil, "This route is for " .. (GAMES[journey.game] or "another version") .. ". Pick " .. GAMES[self.game] .. " on the website."
     end

@@ -26,13 +26,13 @@ function load() {
   if (!mountsFor(st.v, st.level).includes(st.mount)) st.mount = defaultMount(st.v, st.level);
 }
 async function world(v) {
-  if (!worlds[v]) worlds[v] = fetch(`data/${v}.json?v=5`).then(r => { if (!r.ok) throw Error(r.status); return r.json(); }).then(d => new World(v, d)).catch(e => { delete worlds[v]; throw e; });
+  if (!worlds[v]) worlds[v] = fetch(`data/${v}.json?v=6`).then(r => { if (!r.ok) throw Error(r.status); return r.json(); }).then(d => new World(v, d)).catch(e => { delete worlds[v]; throw e; });
   return worlds[v];
 }
 const unzip = async r => new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 // real ground for the walking parts; without it the planner still works, with plain maps and estimates
 async function ground(ms) {
-  tiles ??= await fetch('maps/index.json?v=5').then(r => r.ok ? r.json() : null).catch(() => null);
+  tiles ??= await fetch('maps/index.json?v=6').then(r => r.ok ? r.json() : null).catch(() => null);
   await Promise.all(ms.filter(m => !tiles || tiles[m]).map(async m => { try { grounds[m] ??= fetch(`ground/${m}.bin?v=2`).then(r => { if (!r.ok) throw 0; return unzip(r); }).then(b => new Ground(b)); grounds[m] = await grounds[m]; } catch { delete grounds[m]; } }));
 }
 const land = g => W.landOf(g.m, g.pts[0].x, g.pts[0].y), hasTiles = g => tiles && tiles[land(g)] && Ground.LANDS[st.v].includes(land(g));

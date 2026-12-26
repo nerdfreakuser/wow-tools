@@ -1,4 +1,4 @@
--- luajit tools/test-addon.lua <routes.txt from addon-routes.js>
+-- luajit tools/test-addon.lua <routes.txt from addon-routes.js> [ship]: only walk the routes, with the Vindicaar where they expect it (0) or docked over one zone of Argus (1 to 3)
 -- Loads the addon into a pretend game and walks every route by following only the arrow.
 local ROOT = arg[0]:match("^(.*[\\/])") .. "../addon/WoWRoutePlanner/"
 W = { n = 0, w = 0, land = 0, facing = 0, timers = {}, chat = {}, time = 0, sounds = 0, map = 1 }
@@ -94,7 +94,14 @@ local function offPath(step)
     end
     return best
 end
-local function put(p) W.n, W.w, W.land = p.n, p.w, p.land end
+local SHIPS, DOCKED = { { 500, 1470 }, { 4727, 9862 }, { -2636, 8699 } }, tonumber(arg[2])
+if DOCKED == 0 then DOCKED = nil end
+local function aboard(p) for i, s in ipairs(SHIPS) do if (p.land or 0) == 1669 and math.sqrt((p.n - s[1]) ^ 2 + (p.w - s[2]) ^ 2) < 200 then return i end end end
+local function put(p)
+    W.n, W.w, W.land = p.n, p.w, p.land
+    local i = DOCKED and aboard(p)
+    if i then W.n, W.w = W.n + SHIPS[DOCKED][1] - SHIPS[i][1], W.w + SHIPS[DOCKED][2] - SHIPS[i][2] end
+end
 
 -- Follow the arrow at walking speed or mount speed; ride whatever a step says. Returns arrived, worst distance off the path, seconds
 local function follow(speed, wobble)
@@ -115,7 +122,7 @@ local function follow(speed, wobble)
             W.facing = goal.angle
             local a = goal.angle + math.sin(W.time * 1.7) * (wobble or 0)
             W.n, W.w = W.n + math.cos(a) * speed * 0.2, W.w + math.sin(a) * speed * 0.2
-            if step.path and not goal.off and RP.step == turns then worst = math.max(worst, offPath(step)) end
+            if step.path and not goal.off and RP.step == turns and not (DOCKED and aboard(W)) then worst = math.max(worst, offPath(step)) end
             turns = RP.step
         else return false, worst, "stuck: " .. tostring(goal.note) end
     end
@@ -141,6 +148,8 @@ for i, r in ipairs(routes) do
         if ok then total = total + info end
     end
 end
+
+if arg[2] then print(string.format("%d routes walked twice, %d checks, %d bad", #routes, checks, bad)) os.exit(bad > 0 and 1 or 0) end
 
 -- pasting
 local good = routes[1].code

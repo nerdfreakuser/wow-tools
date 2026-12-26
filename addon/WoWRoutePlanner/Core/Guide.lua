@@ -46,6 +46,28 @@ end
 -- No written path to keep to: flying, or land the website has no path for. The arrow points straight at each stop in turn.
 local function direct(step) return step.path and #step.says == 0 end
 
+-- Argus: the Vindicaar can be docked over any of three zones, and a route only knows one of them.
+-- Aboard it, the player counts as being on the copy the current step means.
+local ARGUS, BERTHS = 1669, { { n = 500, w = 1470 }, { n = 4727, w = 9862 }, { n = -2636, w = 8699 } }
+local function berth(land, p)
+    if land ~= ARGUS or not p then return end
+    for _, b in ipairs(BERTHS) do if dist(p.n, p.w, b) < 200 then return b end end
+end
+-- How far to move the player's position, and whether they have just come aboard where this step leads
+local function docked(step, n, w, land)
+    local here = berth(land, { n = n, w = w })
+    if not here then return 0, 0 end
+    local from = step.start and berth(step.start.land, step.start)
+    local to = step.finish and berth(step.finish.land, step.finish)
+    if step.path then
+        from = berth(step.land, step.path[1])
+        if from ~= berth(step.land, step.path[#step.path]) then from = nil end
+    end
+    local want = from or to
+    if not want then return 0, 0 end
+    return want.n - here.n, want.w - here.w, to and not from
+end
+
 ---------------------------------------------------------------------------
 -- Starting, stopping, moving on
 ---------------------------------------------------------------------------
@@ -168,8 +190,10 @@ function RP:Track()
         return
     end
     local held = self.hold and GetTime() < self.hold
+    local dn, dw, boarded = docked(step, n, w, land)
+    n, w, self.shiftN, self.shiftW = n + dn, w + dw, dn, dw
     if step.finish then
-        local at = not held and landed(self, step, n, w, land)
+        local at = not held and (boarded and 0 or landed(self, step, n, w, land))
         if at then
             self:GoToStep(self.step + 1, at)
             return self:Track()
@@ -249,7 +273,7 @@ end
 function RP:Aim(p, n, w, land, step)
     local goal = { land = p and p.land }
     if p and p.n and p.land == land then
-        goal.n, goal.w = p.n, p.w
+        goal.n, goal.w = p.n - (self.shiftN or 0), p.w - (self.shiftW or 0) -- where it really is
         goal.yards = dist(n, w, p)
         goal.angle = atan2(p.w - w, p.n - n)
     elseif p and p.land and p.land ~= land then

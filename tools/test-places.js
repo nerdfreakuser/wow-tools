@@ -34,6 +34,10 @@ for(const v of process.argv[2]?[process.argv[2]]:Object.keys(P.VERSIONS)){const 
   // someone who can fly is never told to ride to a door in the air, however close
   if(v==='mop'||v==='retail'){for(const [a,b] of [['org','the stonecore'],['blackwing lair','blackwing descent']]){const r=W.plan(find(a),find(b),{side:'h',level:max,mount:v==='retail'?'sky':'f280',pref:'fast',avoid:new Set()});ok(r.length&&r.every(x=>x.steps[x.steps.length-1].k==='fly'),`${v} ${b}: last step is not a flight`)}
     ok(!W.places.some(p=>/ (Skinning|Engineering|Herbalism|Alchemy|Enchanting|Inscription|Jewelcrafting|Leatherworking)$/.test(p.name)),v+' lists vendor notes')}
+  if(v!=='mop'&&v!=='retail'){const r=W.plan(find('org'),find('venture co. mine'),{side:'h',level:max,mount:'g60',pref:'fast',avoid:new Set()});const G={};for(const f of P.LANDS[v])Object.defineProperty(G,f,{get:()=>G['_'+f]??=new (require('../paths.js'))(require('zlib').gunzipSync(require('fs').readFileSync(`${__dirname}/../ground/${f}.bin`))).as(v)});require('../paths.js').refine(W,r,G,{level:max,speed:11.2,pref:'fast'});ok(r.length,v+' venture co. mine')}
+  if(v==='retail'){for(const q of ['the vindicaar',"hope's landing",'krokul hovel',"triumvirate's end",'shattered fields','destiny point','city center'])ok(find(q).m===1669,'no '+q);
+    for(const a of ['city center',"hope's landing",'org'])for(const b of ['the vindicaar','argus']){const r=W.plan(find(a),find(b),{side:'h',level:90,mount:'sky',pref:'fast',avoid:new Set()});ok(r.length&&r[0].steps[r[0].steps.length-1].k==='portal'&&r[0].steps.filter(s=>s.k==='portal'&&s.to.m===1669).length===1,`${a} to ${b} is not one trip up`)}
+    ok(/Horde/.test(W.why(find('org'),find('the exodar'),'h'))&&!W.why(find('sw'),find('the exodar'),'a'),'reason for the Azuremyst Isles')}
   const why=(q,level,mount,tome)=>W.needsWings(find('org'),find(q),{side:'h',level,mount,tome,avoid:new Set()});
   if(v==='wrath'){const a=why('icc',76,'f280'),b=why('icc',80,'g100');ok(a?.own&&/77/.test(a.when)&&b&&!b.own&&!b.when&&!why('icc',80,'f280'),'wrath reason for no route')}
   if(v==='mop'){const a=why('msv',85,'f280');ok(a?.own&&/90/.test(a.when),'mop reason for no route')}
@@ -41,7 +45,7 @@ for(const v of process.argv[2]?[process.argv[2]]:Object.keys(P.VERSIONS)){const 
   const names=W.places.filter(p=>p.k==='d').map(p=>p.name);ok(new Set(names).size===names.length,v+' lists a dungeon twice');
   // a missing place is never swapped for another one, and small typos still work
   for(const [q,n] of [['throne of thunder',"Throne of the Tides"],["mogu'shan palace","Mogu'shan Vaults"],['old hillsbrad foothills','Hillsbrad Foothills'],['magisters terrace',"The Shaper's Terrace"]])ok(find(q)?.name!==n,`${v} ${q} → ${n}`);
-  for(const q of ['constructor','toString','__proto__'])ok(!W.search(q).length,v+' finds '+q);for(const [q,n] of [['eastrn plagelands','Eastern Plaguelands'],['booty bya','Booty Bay'],['stormwnd','Stormwind City'],['blackrok depths','Blackrock Depths']])ok(find(q)?.name===n,`${v} ${q} → ${find(q)?.name}`);
+  for(const q of ['constructor','toString','__proto__'])ok(W.search(q).every(p=>/^Conservatory/.test(p.name)),v+' finds '+q);for(const [q,n] of [['eastrn plagelands','Eastern Plaguelands'],['booty bya','Booty Bay'],['stormwnd','Stormwind City'],['blackrok depths','Blackrock Depths']])ok(find(q)?.name===n,`${v} ${q} → ${find(q)?.name}`);
   if(v==='wrath'||v==='mop')ok(find('icc')?.name==='Icecrown Citadel'&&find('hfp')?.name==='Hellfire Peninsula',v+' lost a nickname');
   // flying starts at the level it is learned
   const flies=(a,b,level,tome)=>W.plan(find(a),find(b),{side:'h',level,tome,mount:'f280',pref:'fast',avoid:new Set()})[0]?.steps.some(s=>s.k==='fly'&&s.y>500&&s.to.m===find(b).m);

@@ -126,8 +126,8 @@ Ground.refine = (W, routes, g, o) => {
     if (!p && pts.length > 2 && (p = G.path(pts.slice(0, -1)))) gap = hyp(pts[pts.length - 1], pts[pts.length - 2]);
     if (!p || s.y > 300 && p.yards > s.y * 2 + 600) return; // the ground map has a gap here: keep the estimate
     const last = i === r.steps.length - 1 && s.to.kind === 'g', goal = last ? s.to.name : W.label(s.to), near = s.path[s.path.length - 2], to = gap ? W.label(near) : goal, t = Math.max(5, (p.yards - p.swim) / o.speed + p.swim / SWIM + gap * 1.35 / o.speed);
-    r.time += t - s.t; s.t = t; s.y = p.yards + gap * 1.35; s.real = p;
-    p.steps = G.directions(p, { level: o.level, from: W.label(s.from), to, skip: to });
+    const says = G.directions(p, { level: o.level, from: W.label(s.from), to, skip: to }); if (gap && !says.length) return; // already at the stop before it: nothing to draw, so keep the estimate
+    r.time += t - s.t; s.t = t; s.y = p.yards + gap * 1.35; s.real = p; p.steps = says;
     if (gap) p.steps[p.steps.length - 1].text += ` ${goal} is about ${round(gap)} yards further ${COMPASS[(Math.round(Math.atan2(s.to.y - near.y, s.to.x - near.x) / (Math.PI / 4)) + 8) % 8]}.`;
     // Thunder Bluff sits on top of its lifts, which the ground map can't show
     const tb = 'Thunder Bluff', first = p.steps[0], end = p.steps[p.steps.length - 1]; if (G.m === 1 && p.off > 25 && first) { const A = W.nameOf && W.label(s.from).includes(tb), B = to.includes(tb); if (A && !B) first.text = 'Take a lift down from ' + tb + '. ' + first.text; if (B && !A) end.text += ' Take a lift up.'; }

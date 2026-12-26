@@ -43,7 +43,7 @@ const ENTRY=[['Uldaman',ALL,0,-6092,-3139],['Wailing Caverns',ALL,1,-786,-1988],
 const ONFOOT=[['Hellfire Ramparts',BC,-379,3104],['The Nexus',['wrath','mop','retail'],3938,7079]];
 // Doors in the air: only a flying mount gets there
 const AIR=['The Vortex Pinnacle','Throne of the Four Winds','Blackwing Descent','The Bastion of Twilight','The Stonecore','Firelands'];
-// Argus: the Lightforged beacons, from the game's TaxiNodes and TaxiPath tables. Two in the Antoran Wastes are not there every day, so they are left out
+// Argus: the Lightforged beacons, from the game's TaxiNodes and TaxiPath tables. Two in the Antoran Wastes are not there every day, so they are left out. The wiki says they open during the Argus quests
 const BEACON=[['Krokul Hovel',986,1712,'Krokuun'],['Shattered Fields',1081,2276,'Krokuun'],['Destiny Point',1437,1444,'Krokuun'],['Conservatory of the Arcane',5765,9494,'Eredath'],['Shadowguard Incursion',5546,10563,'Eredath'],["Triumvirate's End",4983,9823,'Eredath'],["Prophet's Reflection",6307,10117,'Eredath'],['City Center',5417,10013,'Eredath'],["Hope's Landing",-2935,8798,'Antoran Wastes']],SHIPS={Krokuun:[500,1470],Eredath:[4727,9862],'Antoran Wastes':[-2636,8699]};
 for(const v of ALL){const d=JSON.parse(fs.readFileSync(file(v))),n=d.pts.length;let moved=0,added=0;
   const box=(m,x,y,name)=>d.zones.findIndex(q=>q[1]===m&&q[0]===name&&x>=q[2]&&x<=q[4]&&y>=q[3]&&y<=q[5]);
@@ -55,6 +55,8 @@ for(const v of ALL){const d=JSON.parse(fs.readFileSync(file(v))),n=d.pts.length;
   const spot=(a,b,c)=>{if(typeof a==='number'&&a<2300||a===2706)return[a,b,c,-1];const z=d.zones.findIndex(q=>q[typeof a==='string'?0:6]===a),q=d.zones[z];if(!q)throw Error(v+' has no '+a);return[q[1],Math.round(q[4]-c/100*(q[4]-q[2])),Math.round(q[5]-b/100*(q[5]-q[3])),z]};
   for(const [name,k,vs,a,b,c,horde] of ADD){if(!vs.includes(v))continue;const [m,x,y,z]=spot(a,b,c)
     const now=[name,k,m,Math.round(x),Math.round(y),'n',z],same=d.pts.findIndex((p,i)=>i>=d.nT&&p[0]===name&&p[1]===k),i=same>=0?same:d.pts.findIndex((p,i)=>i>=d.nT&&p[0]===name&&(k!=='d'||p[2]===m&&Math.hypot(p[3]-x,p[4]-y)<900));if(horde)now[7]={h:spot(a,...horde).slice(1,3)};if(i<0){d.pts.push(now);added++}else if(d.pts[i][1]===k||k==='d')now[6]=d.pts[i][3]===now[3]&&d.pts[i][4]===now[4]&&d.pts[i][6]>=0?d.pts[i][6]:z,d.pts[i]=now}
+  if(v==='retail')for(const [n,x,y] of [...BEACON,['The Vindicaar',...SHIPS.Krokuun]])if(!d.pts.some((p,i)=>i>=d.nT&&p[0]===n&&p[2]===1669)){d.pts.push([n,'t',1669,x,y,'n',-1,...(n==='The Vindicaar'?[{ship:1}]:[])]);added++}
+  if(v==='retail')for(const p of d.pts.slice(d.nT))if(p[0]==='Argus'&&p[2]===1669)p[7]={ship:1}; // this pin is the ship too
   const dungeon=n=>{const p=d.pts.find((p,i)=>i>=d.nT&&p[1]==='d'&&p[0]===n);if(!p)throw Error(v+' has no '+n);return p};
   for(const [n,vs,a,b,c] of ENTRY)if(vs.includes(v)){const p=dungeon(n),[,x,y]=spot(a,b,c);p[7]={in:p[7]?.in||[p[3],p[4]]};p[3]=x;p[4]=y}
   for(const [n,vs,x,y] of ONFOOT)if(vs.includes(v))dungeon(n)[7]={foot:[x,y]};
@@ -73,7 +75,9 @@ for(const v of ALL){const d=JSON.parse(fs.readFileSync(file(v))),n=d.pts.length;
   if(v==='retail'){
     link(stop(2374,-4358,800),stop(2222,-1723,1283),'n','Oribos','Take the Waystone in the Geometric Cavern to Oribos. It opens with the quest This Old Waystone');
     const zi=n=>d.zones.findIndex(q=>q[0]===n&&q[1]===1669),ship=Object.fromEntries(Object.entries(SHIPS).map(([z,[x,y]])=>[z,stop(1669,x,y,'Vindicaar',zi(z))])),at=BEACON.map(([n,x,y,z])=>[stop(1669,x,y,n,zi(z)),n,z]),g=ground(1669).as(v),on=i=>Object.values(SHIPS).some(s=>Math.hypot(s[0]-d.pts[i][3],s[1]-d.pts[i][4])<200);
-    for(const [i,n,z] of at){d.pts[i][0]=n;for(const s of Object.values(ship))link(s,i,'n',n,`Use the Navigation Console on the Vindicaar to go down to ${n}`);link(i,ship[z],'n','the Vindicaar',`Use the Lightforged Beacon at ${n} to go up to the Vindicaar`)}
+    for(const [i,n,z] of at){d.pts[i][0]=n;for(const s of Object.values(ship))link(s,i,'n',n,`Use the Navigation Console on the Vindicaar to go down to ${n}. Its beacon opens during the Argus quests`);link(i,ship[z],'n','the Vindicaar',`Use the Lightforged Beacon at ${n} to go up to the Vindicaar`)}
+    link(stop(1220,-829,4372),stop(1669,390,1417),'n','the Vindicaar',"Use the Lightforged Beacon on Krasus' Landing in Dalaran to go up to the Vindicaar. It appears during the Argus quests");
+    for(const l of d.links)if([l[0],l[1]].every(i=>d.pts[i][2]===1669&&on(i)))l[3]='-'; // the same ship docked elsewhere is not a trip; kept so that the other links keep their numbers
     d.walk=d.walk.filter(([a,b])=>d.pts[a][2]!==1669||on(a)===on(b));
     for(const [i,,z] of at)for(const [j,,y] of at)if(i<j&&z===y&&!d.walk.some(w=>w[0]===i&&w[1]===j)){const q=g.yards(d.pts[i].slice(3,5),d.pts[j].slice(3,5));if(q!=null)d.walk.push([i,j,Math.round(q),0,0])}}
   fs.writeFileSync(file(v),JSON.stringify(d));console.log(v,'zones corrected',moved,'places added',added,'total',n,'→',d.pts.length)}

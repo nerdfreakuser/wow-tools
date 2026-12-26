@@ -223,6 +223,7 @@ class World {
   note(p) { const t = p?.k === 'd' && Object.hasOwn(NOTE[this.v], p.name) && NOTE[this.v][p.name]; return t ? `${p.name} ${t}` : ''; }
   // why there is no route, where the reason is known
   why(a, b, side) {
+    if (this.v === 'retail' && side === 'h') for (const p of [b, a]) if (p?.m === 530 && this.region(530, p.x, p.y) === '530a') return 'I know of no way for Horde players to get to or from the Azuremyst Isles.';
     for (const p of [b, a]) { const own = { 2735: 'a', 2736: 'h' }[p?.m]; if (own && own !== side) return `${this.maps[p.m]} is ${own === 'a' ? 'an Alliance' : 'a Horde'} housing area, so ${side === 'a' ? 'Alliance' : 'Horde'} players can't travel there.`; }
     return '';
   }
@@ -395,6 +396,8 @@ class World {
   // ids from describe() that exist here; anything else is a typing mistake
   known(id) { const n = +id.slice(1); return id[0] === 'f' ? this.pts[n]?.[1] === 'f' && n < this.nT : id[0] === 'l' ? !!this.links[n] : ['dala', 'moon', 'dk', ...'ah'.split('').flatMap(s => MAGE[this.v][s].split(' '))].includes(id.slice(1)); }
   plan(S, G, o) {
+    // the Vindicaar can be docked over three zones, and is boarded from Dalaran at a fourth spot: aim for whichever is quickest
+    if (G.ship) return [[390, 1417], ...SHIP].map(([x, y]) => this.plan(S, { ...G, x, y, z: this.zoneAt(G.m, x, y), ship: 0 }, o)).filter(r => r.length).sort((a, b) => a[0].time - b[0].time)[0] || [];
     let best = this.route(S, G, o); if (!best && !o.brave) { o = { ...o, brave: true }; best = this.route(S, G, o); if (best) best.brave = true; } if (!best) return [];
     const sig = r => r.steps.map(s => s.k + (s.k === 'walk' || s.k === 'fly' ? '' : s.to.i)).join('|'), res = [best], seen = new Set([sig(best)]);
     const tryIt = (x, label) => { const r = this.route(S, G, { ...o, ...x }); if (r && !seen.has(sig(r)) && r.time < Math.max(best.time * 2.6, best.time + 300)) { seen.add(sig(r)); r.label = label; res.push(r); } };

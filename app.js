@@ -2,7 +2,7 @@
 const { VERSIONS, MOUNTS, mountsFor, defaultMount, mins, World } = Planner;
 const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const KEY = 'wow-route-planner', worlds = {};
-const st = { v: 'forever', side: 'a', level: 60, mount: 'g60', cls: '', pref: 'fast', dala: false, nofp: false, from: 'Stormwind City', to: 'Everlook', hearth: '', avoid: [] };
+const st = { v: 'forever', side: 'a', level: 60, mount: 'g60', cls: '', pref: 'fast', dala: false, nofp: false, tome: false, from: 'Stormwind City', to: 'Everlook', hearth: '', avoid: [] };
 const pick = { from: null, to: null, hearth: null };
 const grounds = {}, live = []; let tiles = null;
 let W = null, routes = [], sel = 0, job = 0;
@@ -20,13 +20,13 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ ...st, fro
 function load() {
   try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch {}
   const q = new URLSearchParams(location.hash.slice(1));
-  if (q.get('to')) { for (const k of ['v', 'side', 'mount', 'cls', 'pref', 'from', 'to']) if (q.has(k)) st[k] = q.get(k); st.avoid = []; st.hearth = ''; st.dala = false; st.nofp = q.get('nofp') === '1'; if (q.has('level')) st.level = +q.get('level'); }
+  if (q.get('to')) { for (const k of ['v', 'side', 'mount', 'cls', 'pref', 'from', 'to']) if (q.has(k)) st[k] = q.get(k); st.avoid = []; st.hearth = ''; st.dala = false; st.nofp = q.get('nofp') === '1'; st.tome = q.get('tome') === '1'; if (q.has('level')) st.level = +q.get('level'); }
   if (!VERSIONS[st.v]) st.v = 'forever'; if (!'ah'.includes(st.side) || !st.side) st.side = 'a'; if (!Array.isArray(st.avoid)) st.avoid = [];
   st.level = Math.max(1, Math.min(VERSIONS[st.v].max, Math.round(st.level) || VERSIONS[st.v].max));
   if (!mountsFor(st.v, st.level).includes(st.mount)) st.mount = defaultMount(st.v, st.level);
 }
 async function world(v) {
-  if (!worlds[v]) worlds[v] = fetch(`data/${v}.json?v=2`).then(r => { if (!r.ok) throw Error(r.status); return r.json(); }).then(d => new World(v, d)).catch(e => { delete worlds[v]; throw e; });
+  if (!worlds[v]) worlds[v] = fetch(`data/${v}.json?v=3`).then(r => { if (!r.ok) throw Error(r.status); return r.json(); }).then(d => new World(v, d)).catch(e => { delete worlds[v]; throw e; });
   return worlds[v];
 }
 const unzip = async r => new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
@@ -43,6 +43,7 @@ function controls() {
   const dk = $('cls').querySelector('[value=dk]'); dk.hidden = dk.disabled = ['forever', 'era', 'tbc'].includes(st.v); if (dk.disabled && st.cls === 'dk') st.cls = '';
   $('cls').value = st.cls; $('pref').value = st.pref; $('pref').querySelector('[value=safe]').disabled = !VERSIONS[st.v].classic; if (!VERSIONS[st.v].classic && st.pref === 'safe') { st.pref = 'fast'; $('pref').value = 'fast'; }
   $('dala-row').hidden = st.v !== 'retail'; $('dala').checked = st.dala; $('nofp').checked = !!st.nofp;
+  $('tome-row').hidden = !(st.v === 'wrath' && st.level >= 68 && st.level < 77 || st.v === 'mop' && st.level >= 85 && st.level < 90); $('tome').checked = !!st.tome; $('tome-land').textContent = st.v === 'mop' ? 'Pandaria' : 'Northrend';
   for (const k of ['from', 'to', 'hearth']) if (document.activeElement !== $(k)) $(k).value = st[k];
 }
 function resolve(k) {
@@ -58,8 +59,8 @@ async function run() {
   const a = resolve('from'), b = resolve('to'), h = resolve('hearth');
   for (const [k, p] of [['from', a], ['to', b]]) { const f = $(k).parentElement, miss = !p && st[k]; f.classList.toggle('bad', !!miss); $(k + '-where').textContent = p ? KIND[p.k] + ', ' + W.where(p) : miss ? 'No place by that name in ' + VERSIONS[st.v].name : ''; }
   controls(); save(); chips(); routes = []; sel = 0;
-  if (!a || !b) { $('tabs').innerHTML = $('maps').innerHTML = ''; const m = !a && st.from ? ['from', a] : !b && st.to ? ['to', b] : null; $('log').innerHTML = m ? `<h2 class="sum">Can’t find “${esc(st[m[0]])}”</h2><p>${VERSIONS[st.v].name} has no place with that name. Try the zone instead, or pick another version.</p>` : '<h2 class="sum">Where to?</h2><p>Fill in both places to see the route.</p>'; drawMaps(null, a, b); return; }
-  const o = { side: st.side, level: st.level, mount: st.mount, cls: st.cls, pref: st.pref, dala: st.dala, noTaxi: !!st.nofp, hearth: h, avoid: new Set(st.avoid.filter(x => x.v === st.v).map(x => x.id)) };
+  if (!a || !b) { $('tabs').innerHTML = $('maps').innerHTML = ''; const m = !a && st.from ? ['from', a] : !b && st.to ? ['to', b] : null; $('log').innerHTML = m ? `<h2 class="sum">Can’t find “${esc(st[m[0]])}”</h2><p>${VERSIONS[st.v].name} has no place with that name. ${W.suggest(st[m[0]]).length ? 'Did you mean ' + W.suggest(st[m[0]]).map(p => esc(p.name)).join(', or ') + '?' : 'Try the zone instead, or pick another version.'}</p>` : '<h2 class="sum">Where to?</h2><p>Fill in both places to see the route.</p>'; drawMaps(null, a, b); return; }
+  const o = { side: st.side, level: st.level, tome: !!st.tome, mount: st.mount, cls: st.cls, pref: st.pref, dala: st.dala, noTaxi: !!st.nofp, hearth: h, avoid: new Set(st.avoid.filter(x => x.v === st.v).map(x => x.id)) };
   const w = W, stand = () => w.ground = Object.fromEntries(Ground.LANDS[w.v].filter(f => grounds[f]?.as).map(f => [f, grounds[f].as(w.v)]));
   await ground(w.needs(a, b, o)); if (my !== job) return;
   stand(); const rs = w.plan(a, b, o);
@@ -92,7 +93,7 @@ function show() {
   if (!r) { $('log').innerHTML = `<h2 class="sum">No way through</h2><p>${st.avoid.some(x => x.v === st.v) ? 'Nothing reaches ' + esc(b.name) + ' without the steps you ruled out. Remove one above to try again.' : W.why(a, b, st.side) ? esc(W.why(a, b, st.side)) : `${esc(b.name)} can’t be reached from ${esc(a.name)} with the travel this planner knows about. ${needsFlying(a, b) ? st.nofp ? 'You need a flying mount or a flight path for it.' : 'You can only get there with a flying mount.' : 'It may need a quest or a mage.'}`}</p>`; drawMaps(null, a, b); return; }
   const ts = r.steps.map((s, i) => W.describe(s, r.steps[i + 1], i === r.steps.length - 1, st.mount));
   const wait = r.steps.reduce((t, s) => t + (s.wait || 0), 0);
-  $('log').innerHTML = `<h2 class="sum">${esc(a.name)} to ${esc(b.name)}</h2><p class="sub">About ${mins(r.time)}${wait > 45 ? `, including ${mins(wait)} of average waiting` : ''}</p>` + (W.note(b) ? `<p class="warn">${esc(W.note(b))}</p>` : '') +
+  $('log').innerHTML = `<h2 class="sum">${esc(a.name)} to ${esc(b.name)}</h2><p class="sub">About ${mins(r.time)}${wait > 45 ? `, including ${mins(wait)} of average waiting` : ''}</p>` + (W.note(b) ? `<p class="warn">${esc(W.note(b))}</p>` : '') + (W.grounded(r, st) ? `<p class="warn">${esc(W.grounded(r, st))}</p>` : '') +
     (r.brave || W.hostile(b, st.side) ? `<p class="warn">Enemy territory. Guards will attack you${r.brave ? ', and there is no friendly way in' : ''}.</p>` : '') +
     `<div class="bar" aria-hidden="true">${r.steps.map(s => `<i style="flex:${Math.max(1, s.t)};background:${T[s.k][0]}"></i>`).join('')}</div>` + ingame(r, ts) + '<ol>' +
     r.steps.map((s, i) => `<li class="step"><span class="ico" style="background:${T[s.k][0]}">${T[s.k][1]}</span><div><h3>${esc(ts[i][0])}</h3>${ts[i][1] ? `<p>${esc(ts[i][1])}</p>` : ''}${ways(s, i)}${s.d >= 2 ? `<p class="warn">${s.d === 3 ? 'Very dangerous' : 'Risky'} road at level ${st.level}</p>` : ''}${s.wait ? `<p>About ${mins(s.wait)} wait, ${mins(s.t - s.wait)} ride</p>` : ''}${ts[i][2] ? `<button type="button" data-no="${i}">I don’t have this</button>` : ''}</div><time>${mins(s.t)}</time></li>`).join('') +
@@ -100,7 +101,7 @@ function show() {
   routes.ts = ts; drawMaps(r, a, b);
 }
 // Maps: land is painted from the known places of each continent, so it works for every version.
-const needsFlying = (a, b) => !(MOUNTS[st.mount] || MOUNTS.foot)[2] && ['tbc', 'wrath', 'mop'].includes(st.v) && !!W.route(a, b, { side: st.side, level: 80, mount: 'f280', cls: st.cls, pref: 'fast', avoid: new Set() });
+const needsFlying = (a, b) => !(MOUNTS[st.mount] || MOUNTS.foot)[2] && ['tbc', 'wrath', 'mop'].includes(st.v) && !!W.route(a, b, { side: st.side, level: VERSIONS[st.v].max, mount: 'f280', cls: st.cls, pref: 'fast', avoid: new Set() });
 function drawMaps(r, a, b) {
   const segs = {}, order = [], add = (m, k) => { if (!segs[k]) { segs[k] = { m, pts: [], lines: [], k }; order.push(k); } return segs[k]; };
   const key = p => W.sheet(p.m, p.x, p.y);
@@ -159,6 +160,7 @@ document.querySelectorAll('[name=side]').forEach(i => i.addEventListener('change
 $('level').addEventListener('change', e => { st.level = Math.max(1, Math.min(VERSIONS[st.v].max, Math.round(+e.target.value) || 1)); e.target.value = st.level; st.mount = defaultMount(st.v, st.level); run(); });
 for (const k of ['mount', 'cls', 'pref']) $(k).addEventListener('change', e => { st[k] = e.target.value; run(); });
 $('nofp').addEventListener('change', e => { st.nofp = e.target.checked; run(); });
+$('tome').addEventListener('change', e => { st.tome = e.target.checked; run(); });
 $('dala').addEventListener('change', e => { st.dala = e.target.checked; run(); });
 $('swap').addEventListener('click', () => { [st.from, st.to] = [st.to, st.from]; [pick.from, pick.to] = [pick.to, pick.from]; run(); });
 $('form').addEventListener('submit', e => { e.preventDefault(); run().then(() => { if (innerWidth < 960) $('result').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); }); });
@@ -176,7 +178,7 @@ document.addEventListener('click', e => {
   if (b.dataset.un) { st.avoid = st.avoid.filter(x => !(x.v === st.v && x.id === b.dataset.un)); run(); }
   if (b.id === 'forwow') copy(b, Journey.forAddon(W, routes[sel], routes.ts, { from: routes.a.name, to: routes.b.name, side: st.side }));
   if (b.id === 'fortt') copy(b, Journey.forTomTom(W, routes[sel], routes.ts));
-  if (b.id === 'share') { const q = new URLSearchParams({ v: st.v, side: st.side, level: st.level, mount: st.mount, from: W.ref(routes.a), to: W.ref(routes.b), pref: st.pref }); if (st.cls) q.set('cls', st.cls); if (st.nofp) q.set('nofp', '1'); copy(b, location.href.split('#')[0] + '#' + q); }
+  if (b.id === 'share') { const q = new URLSearchParams({ v: st.v, side: st.side, level: st.level, mount: st.mount, from: W.ref(routes.a), to: W.ref(routes.b), pref: st.pref }); if (st.cls) q.set('cls', st.cls); if (st.nofp) q.set('nofp', '1'); if (st.tome) q.set('tome', '1'); copy(b, location.href.split('#')[0] + '#' + q); }
   if (b.id === 'steps') copy(b, `${routes.a.name} to ${routes.b.name}, about ${mins(routes[sel].time)}\n` + routes[sel].steps.map((s, i) => `${i + 1}. ${routes.ts[i][0]} (${mins(s.t)})` + (s.real && s.real.steps.length > 1 ? s.real.steps.map(d => `\n   - ${d.text}${d.at ? ` (${d.at})` : ''}`).join('') : '')).join('\n'));
 });
 addEventListener('hashchange', () => { if (location.hash.length > 3) { pick.from = pick.to = pick.hearth = null; load(); run(); } });

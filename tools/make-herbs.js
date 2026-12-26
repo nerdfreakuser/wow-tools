@@ -16,7 +16,7 @@ s=s.replace(/'<b>What “spots mapped” means\.<\/b>[^\n]*?'\];/,()=>"'<b>What 
 s=s.replace(/nodeCounts and herbNodeCounts are[^"]*/,'nodeCounts and herbNodeCounts are a coarse scale (15 rare, 50 scattered, 100 common, 200 very common), not real counts.');
 // The published route leads, except when the player has outgrown its zone and nothing there is orange any more:
 // then a listed zone that suits their level and has a common orange herb goes first.
-rep("  var r={mode:'route',bracket:b,","  var orange=function(x,c){return herbsAt(x.zone,s).some(function(y){return y.d.k==='orange'&&(y.c||0)>=c})};\n  if(L!=null&&o[0].fit.k==='easy'&&!orange(o[0],0)){var up=o.findIndex(function(x){return x.fit.k==='good'&&orange(x,100)});if(up>0)o.unshift(o.splice(up,1)[0])}\n  var r={mode:'route',bracket:b,");
+rep("  var r={mode:'route',bracket:b,","  var orange=function(x,c){return herbsAt(x.zone,s).some(function(y){return y.d.k==='orange'&&(y.c||0)>=c})};\n  if(L!=null&&o[0].fit.k==='easy'&&!orange(o[0],0)){var up=o.findIndex(function(x){return(x.fit.k==='good'||x.fit.k==='easy')&&orange(x,100)});if(up>0)o.unshift(o.splice(up,1)[0])}\n  var r={mode:'route',bracket:b,");
 s=s.replace('<body>','<body>\n<script src="nav.js"></script>').replace(/(<title>)[^<]*/,'$1Herb guide for WoW Forever');
 s=s.replace('</head>','<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@700&display=swap" rel="stylesheet">\n</head>');
 s=s.replace(/<footer class="dark"><div class="wrap">/,'$&<p>A fan project, not made or endorsed by Blizzard Entertainment.</p>');

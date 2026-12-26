@@ -25,6 +25,9 @@ node scripts/route.cjs "org" "booty bay" --version forever --faction horde --lev
 - Bracketed ids such as `[f12]` mark steps a player might not have. If they say "I don't have that flight path", run it again with `--without f12`, adding to any ids already ruled out.
 - Pass `--level` along with `--class`: mages, druids and death knights learn their teleports at set levels. They also have to be trained, so if the player hasn't got one, rule it out by its id, such as `--without tsw`.
 - Pass on every NOTE line. It says when a dungeon or raid isn't open yet in that version, or needs a key or flying. If the script finds no match for a dungeon the player is sure about, it may not exist in that version, so say that rather than treating it as a typo.
+- Flying in Northrend (Wrath) starts at level 77 and in Pandaria (Mists) at 90. The script applies this and prints a NOTE. If the player already flies there on a lower character, thanks to the account-wide tome, add `--can-fly`.
+- When a step says the dungeon's portal is further inside, the coordinates are the way in from outside. Tell the player to go in and follow the way to the portal.
+- If the script answers with "Did you mean", it found no match. Don't pick one yourself: ask, unless the player's words make it obvious.
 - If they have no flight paths, or say they have to run or walk there, use `--no-flights`.
 - Lines starting with `-` under a step are walking directions worked out from the real terrain, with map coordinates to check on the way. Include them when the player is new to the area, has no flight path, or asks how to get there on foot. Otherwise `--brief` leaves them out.
 - Only pass `--hearth` when the hearthstone is off cooldown.

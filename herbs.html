@@ -929,7 +929,7 @@ function recommend(s,L,f){
   var b=bracketOf(s),side=f==='Horde'?'horde':'alliance',main=b[side]||[],alt=b[side+'Alternatives']||[];
   o=main.map(function(n,i){return option(n,'main',s,L,i)}).concat(alt.map(function(n,i){return option(n,'alt',s,L,main.length+i)})).filter(Boolean).sort(byFit);
   var orange=function(x,c){return herbsAt(x.zone,s).some(function(y){return y.d.k==='orange'&&(y.c||0)>=c})};
-  if(L!=null&&o[0].fit.k==='easy'&&!orange(o[0],0)){var up=o.findIndex(function(x){return x.fit.k==='good'&&orange(x,100)});if(up>0)o.unshift(o.splice(up,1)[0])}
+  if(L!=null&&o[0].fit.k==='easy'&&!orange(o[0],0)){var up=o.findIndex(function(x){return(x.fit.k==='good'||x.fit.k==='easy')&&orange(x,100)});if(up>0)o.unshift(o.splice(up,1)[0])}
   var r={mode:'route',bracket:b,options:o,elsewhere:[],top:o[0],usual:main[0],unsafe:o[0].fit.rank>0};
   if(r.unsafe){
     var have=o.map(function(x){return x.name});

@@ -13,6 +13,7 @@ node route.cjs --find "<place>" --version V      list places that match a name
   --dalaran                              has the Dalaran Hearthstone (retail)
   --prefer    fast | simple | safe       simple = fewer changes; safe = safer roads (old world only)
   --no-flights                           has no flight paths yet
+  --can-fly                              has the account-wide tome: flies in Northrend from 68 (wrath) or Pandaria from 85 (mop)
   --brief                                leave out the walking directions
   --code      addon | tomtom             also print the best route as text to paste into the game;
                                          needs --faction. addon = our Route Planner addon
@@ -21,15 +22,17 @@ node route.cjs --find "<place>" --version V      list places that match a name
 
 Places: names, nicknames ("org", "brd"), typos, or map coordinates ("Durotar 45, 60").`;
 const FLAGS = ['version', 'faction', 'level', 'mount', 'class', 'hearth', 'prefer', 'without', 'find', 'code', 'save'];
-const args = process.argv.slice(2), o = {}, pos = [];
+const args = process.argv.slice(2), o = {}, pos = [], used = new Set();
 const stop = m => { console.error(m); process.exit(1); };
 if (!args.length || args.includes('--help')) { console.log(HELP); process.exit(); }
 for (let i = 0; i < args.length; i++) {
   if (!args[i].startsWith('--')) { pos.push(args[i]); continue; }
   const [k, ...eq] = args[i].slice(2).split('=');
+  if (used.has(k)) stop(`--${k} was given twice. Use it once.`); used.add(k);
   if (k === 'dalaran') o.dalaran = true;
   else if (k === 'no-flights') o.noTaxi = true;
   else if (k === 'brief') o.brief = true;
+  else if (k === 'can-fly') o.tome = true;
   else if (FLAGS.includes(k)) { o[k] = eq.length ? eq.join('=') : args[++i]; if (o[k] == null) stop(`--${k} needs a value.`); }
   else stop(`No option --${k}. Try --help.`);
 }
@@ -40,7 +43,8 @@ const W = new P.World(v, JSON.parse(fs.readFileSync(path.join(__dirname, '..', '
 W.ground = {}; for (const f of P.LANDS[v]) { const file = path.join(__dirname, '..', 'ground', f + '.bin'); let g; if (fs.existsSync(file)) Object.defineProperty(W.ground, f, { get: () => g ??= new Ground(zlib.gunzipSync(fs.readFileSync(file))).as(v) }); }
 const KIND = { c: 'city', z: 'zone', t: 'place', d: 'dungeon or raid', x: 'map coordinates' };
 const show = p => `${p.name} (${KIND[p.k]}, ${W.where(p)})`;
-if (o.find) { const r = W.search(o.find); console.log(r.length ? r.map(show).join('\n') : `Nothing in ${V.name} matches "${o.find}".`); process.exit(); }
+const maybe = q => { const s = W.suggest(q); return s.length ? ` Did you mean: ${s.map(show).join('; ')}?` : ''; };
+if (o.find) { const r = W.search(o.find); console.log(r.length ? r.map(show).join('\n') : `Nothing in ${V.name} matches "${o.find}".${maybe(o.find)}`); process.exit(); }
 if (pos.length !== 2) stop('Give two places, each in quotes. Try --help.');
 
 const level = o.level == null ? V.max : +o.level;
@@ -54,9 +58,10 @@ if (cls && !['mage', 'druid', 'dk', 'shaman', 'monk', 'warrior', 'paladin', 'hun
 const f = o.faction == null ? null : { a: 'a', ally: 'a', alliance: 'a', h: 'h', horde: 'h' }[o.faction.toLowerCase()]; if (f === undefined) stop('--faction is alliance or horde.');
 const code = (o.code || '').toLowerCase(); if (code && !['addon', 'tomtom'].includes(code)) stop('--code is addon or tomtom.');
 if (code && !f) stop('--code needs --faction, because the two sides get different routes.');
+if (o.save != null && !o.save.trim()) stop('--save needs a file name.');
 if (o.save && !code) stop('--save goes with --code.');
 const find = q => {
-  const r = W.search(q), p = r[0]; if (!p) stop(`Nothing in ${V.name} matches "${q}". Try the zone, or another version.`);
+  const r = W.search(q), p = r[0]; if (!p) stop(`Nothing in ${V.name} matches "${q}".${maybe(q) || ' Try the zone, or another version.'}`);
   const rest = r.slice(1, W.exact(q, p) ? 8 : 4).filter(x => W.exact(q, p) ? x.name === p.name && (x.m !== p.m || Math.hypot(x.x - p.x, x.y - p.y) > 900) : x.name !== p.name || x.m !== p.m);
   console.log(`"${q}" read as: ${show(p)}` + (rest.length ? `\n    also matching: ${rest.map(show).join('; ')}` : '')); return p;
 };
@@ -69,10 +74,11 @@ if (W.note(b)) console.log('NOTE: ' + W.note(b));
 for (const side of f ? [f] : ['a', 'h']) {
   console.log(`\n=== ${side === 'a' ? 'Alliance' : 'Horde'} ===`);
   if (a.name === b.name && a.m === b.m) { console.log('Already there.'); continue; }
-  const rs = W.plan(a, b, { side, level, mount, cls, pref, dala: !!o.dalaran, noTaxi: !!o.noTaxi, hearth, avoid: new Set(avoid) });
-  if (!rs.length) { console.log(W.why(a, b, side) ? 'No way found. ' + W.why(a, b, side) : !P.MOUNTS[mount][2] && ['tbc', 'wrath', 'mop'].includes(v) && W.route(a, b, { side, level: 80, mount: 'f280', cls, pref: 'fast', avoid: new Set() }) ? 'No way found without a flying mount' + (o.noTaxi ? ' or a flight path.' : '.') : 'No way found. It may need a quest, a class teleport, or a step that was ruled out.'); continue; }
+  const rs = W.plan(a, b, { side, level, tome: !!o.tome, mount, cls, pref, dala: !!o.dalaran, noTaxi: !!o.noTaxi, hearth, avoid: new Set(avoid) });
+  if (!rs.length) { console.log(W.why(a, b, side) ? 'No way found. ' + W.why(a, b, side) : !P.MOUNTS[mount][2] && ['tbc', 'wrath', 'mop'].includes(v) && W.route(a, b, { side, level: V.max, mount: 'f280', cls, pref: 'fast', avoid: new Set() }) ? 'No way found without a flying mount' + (o.noTaxi ? ' or a flight path.' : '.') : 'No way found. It may need a quest, a class teleport, or a step that was ruled out.'); continue; }
   const main = rs[0]; Ground.refine(W, rs, W.ground, { level, speed: P.MOUNTS[mount][1], pref }); if (rs[0] !== main) main.label = 'another way';
   if (!rs[0].steps.length) { console.log('Already there.'); continue; }
+  const low = W.grounded(rs[0], { level, mount, tome: !!o.tome }); if (low) console.log('NOTE: ' + low);
   rs.forEach((r, i) => {
     const wait = r.steps.reduce((t, s) => t + (s.wait || 0), 0);
     console.log(`\n${i ? 'Another way (' + r.label.toLowerCase() + ')' : 'Best route'}, about ${P.mins(r.time)}${wait > 45 ? ` (${P.mins(wait)} of it average waiting)` : ''}`);
@@ -96,6 +102,6 @@ for (const side of f ? [f] : ['a', 'h']) {
     }
   }
   // The part after # stays in the browser; it is not sent to the site.
-  const q = new URLSearchParams({ v, side, level, mount, from: W.ref(a), to: W.ref(b), pref }); if (cls) q.set('cls', cls); if (o.noTaxi) q.set('nofp', '1');
+  const q = new URLSearchParams({ v, side, level, mount, from: W.ref(a), to: W.ref(b), pref }); if (cls) q.set('cls', cls); if (o.noTaxi) q.set('nofp', '1'); if (o.tome) q.set('tome', '1');
   console.log(`\nMap: https://nerdfreakuser.github.io/wow-tools/#${q}` + (hearth || avoid.length || o.dalaran ? '\n  (the link leaves out the hearthstones and ruled-out steps, so it may show a different route)' : ''));
 }

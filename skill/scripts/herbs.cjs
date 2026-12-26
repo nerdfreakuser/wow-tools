@@ -12,7 +12,7 @@ if (!args.length || args.includes('--help')) { console.log(HELP); process.exit()
 for (let i = 0; i < args.length; i++) {
   const [k, ...eq] = args[i].replace(/^--/, '').split('=');
   if (args[i].startsWith('--') && (k === 'trainers' || k === 'facts')) o[k] = true;
-  else if (args[i].startsWith('--') && ['skill', 'level', 'faction', 'zone', 'herb'].includes(k)) { o[k] = eq.length ? eq.join('=') : args[++i]; if (o[k] == null) stop(`--${k} needs a value.`); }
+  else if (args[i].startsWith('--') && ['skill', 'level', 'faction', 'zone', 'herb'].includes(k)) { if (o[k] != null) stop(`--${k} was given twice. Use it once.`); o[k] = eq.length ? eq.join('=') : args[++i]; if (o[k] == null) stop(`--${k} needs a value.`); }
   else stop(`Didn't understand "${args[i]}". Try --help.`);
 }
 const num = (k, max) => { if (o[k] == null) return null; const n = +o[k]; if (!Number.isInteger(n) || n < 1 || n > max) stop(`--${k} must be a whole number from 1 to ${max}.`); return n; };
@@ -68,13 +68,18 @@ else if (o.zone) {
   }
   if (R.mode === 'max') console.log(`Skill is capped at ${MAXSKILL}. These zones have the top herbs.`);
   if (R.unsafe) console.log('WARNING: the usual zones for this skill are above this character level.' + (R.elsewhere.length ? ' Safer zones that still give points: ' + R.elsewhere.map(x => x.name).join(', ') + '.' : ''));
-  const danger = top.fit.k === 'danger', easy = danger ? R.elsewhere.filter(x => x.useful) : [];
-  if (danger && easy.length) console.log('\nSafe now, but slow (only green herbs left there):\n' + easy.map(x => `  - ${zoneHead(x.zone)}${S != null ? ', ' + herbsAt(x.zone, S).filter(q => gives(q.d.k)).slice(0, 4).map(q => q.n).join(', ') : ''}`).join('\n'));
+  const danger = top.fit.k === 'danger', easy = danger ? R.elsewhere.filter(x => x.useful) : [], now = easy[0];
+  const detail = (x, say) => {
+    console.log(`\n${say}: ${zoneHead(x.zone)}`);
+    console.log((S != null ? herbsAt(x.zone, S).map(herbLine) : x.zone.herbs.map(n => `  - ${n}: skill ${HERBS.get(n).skillRequired ?? 'n/a'}`)).join('\n'));
+    const l = R.bracket && R.bracket.loops.filter(q => q.zone === x.name).map(q => '  Loop: ' + q.path), ls = l && l.length ? l : loops(x.name); if (ls.length) console.log(ls.join('\n'));
+    const d = dangersOf(x.zone); if (d.length) console.log('  Dangers: ' + d.join(' | '));
+  };
+  // a zone that is too dangerous now never leads while a safe one still gives points
+  if (now) detail(now, 'Best zone for now, though points come slowly');
   else if (danger) console.log('\nNo safe zone gives points yet. Gain some character levels first.');
-  console.log(`\n${danger ? `Next zone, from about level ${top.zone.levelMin}` : 'Best zone'}: ${zoneHead(top.zone)}`);
-  console.log((S != null ? herbsAt(top.zone, S).map(herbLine) : top.zone.herbs.map(n => `  - ${n}: skill ${HERBS.get(n).skillRequired ?? 'n/a'}`)).join('\n'));
-  const l = R.bracket && R.bracket.loops.filter(x => x.zone === top.name).map(x => '  Loop: ' + x.path); const ls = l && l.length ? l : loops(top.name); if (ls.length) console.log(ls.join('\n'));
-  const d = dangersOf(top.zone); if (d.length) console.log('  Dangers: ' + d.join(' | '));
+  if (easy.length > 1) console.log('\nAlso safe now:\n' + easy.slice(1).map(x => `  - ${zoneHead(x.zone)}${S != null ? ', ' + herbsAt(x.zone, S).filter(q => gives(q.d.k)).slice(0, 4).map(q => q.n).join(', ') : ''}`).join('\n'));
+  detail(top, danger ? `Next zone, from about level ${top.zone.levelMin}` : 'Best zone');
   const rest = [...R.options, ...R.elsewhere].filter(x => x !== top && !easy.includes(x)).slice(0, 6);
   if (rest.length) console.log('\nOther zones:\n' + rest.map(x => `  - ${zoneHead(x.zone)}${S != null && R.mode !== 'max' ? `, ${x.useful ? herbsAt(x.zone, S).filter(q => gives(q.d.k)).slice(0, 4).map(q => q.n).join(', ') : 'no herbs that give points now'}` : ''}`).join('\n'));
   if (R.bracket) console.log(`\nWhy: ${R.bracket.reason}`);

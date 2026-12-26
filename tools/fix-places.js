@@ -5,10 +5,15 @@ const fs=require('fs'),z=require('zlib'),Ground=require('../paths.js'),P=require
 const file=v=>`${__dirname}/../data/${v}.json`,F={},ground=f=>{const p=`${__dirname}/../ground/${f}.bin`;return F[f]??=fs.existsSync(p)?new Ground(z.gunzipSync(fs.readFileSync(p))):null};
 const OLD=['forever','era','tbc','wrath'],EARLY=['forever','era','tbc'],ALL=Object.keys(P.VERSIONS);
 // What players call the zone of a door, where the ground under it belongs to the zone next door
-const DOOR={'City of Dalaran':'Alterac Mountains','Blackfathom Deeps':'Ashenvale','Uldaman':'Badlands','The Rookery':'Dornogal','Ruins of Lordaeron':'Undercity','The Hall of Thanes':'Ironforge'};
-const RENAME=[['Lower Blackrock Spire','Blackrock Spire',[...OLD,'mop']]],REMOVE=[['Scarlet Halls',OLD]];
+const DOOR={'City of Dalaran':'Alterac Mountains','Blackfathom Deeps':'Ashenvale','Uldaman':'Badlands','The Rookery':'Dornogal','Ruins of Lordaeron':'Undercity','The Hall of Thanes':'Ironforge','Gate of the Setting Sun':'Vale of Eternal Blossoms','Operation: Mechagon':'Mechagon Island'};
+const BC=['tbc','wrath','mop','retail'],PANDA=['mop','retail'];
+// the game files' names on the left, what players and guides call them on the right
+const RENAME=[['Lower Blackrock Spire','Blackrock Spire',[...OLD,'mop']],['Opening of the Dark Portal','The Black Morass',BC],['The Escape from Durnholde','Old Hillsbrad Foothills',BC],['The Battle for Mount Hyjal','Hyjal Summit',BC],['The Sunwell','Sunwell Plateau',BC],['The Eye','Tempest Keep (The Eye)',['retail']]];
+// the last five are Retail's groups of world bosses, not places with a door
+const REMOVE=[['Scarlet Halls',OLD],...['Broken Isles','Azeroth','Draenor','Pandaria','Invasion Points'].map(n=>[n,['retail']])];
 // name, versions, map, x, y (world yards) or a zone with its map coordinates. Sources:
-// the game's own Map and AreaTrigger tables for the first five; Forever's new ones are where at least two guides agree, December 2026
+// the game's own Map and AreaTrigger tables for the first five; Forever's new ones are where at least two guides agree, December 2026;
+// Outland and Pandaria from Retail's JournalInstanceEntrance table; Midnight and The War Within from method.gg's entrance guides
 const ADD=[
   ['Scarlet Monastery','d',OLD,0,2892,-811],['Scarlet Monastery','d',['mop'],0,2924,-798],["Zul'Gurub",'d',OLD,0,-11916,-1225],
   ['Naxxramas','d',EARLY,0,3133,-3730],['Naxxramas','d',['wrath','mop'],571,3681,-1280],
@@ -17,13 +22,34 @@ const ADD=[
   ['City of Dalaran','d',['forever'],'Alterac Mountains',8.4,60.4],['The Drowned City','d',['forever'],'Stranglethorn Vale',21.4,27.8],["Krol'dok Stronghold",'d',['forever'],'Riverglades',37.5,37.3],
   ['Alcaz Prison','d',['forever'],'Dustwallow Marsh',75.3,14.1],['Blackmaw Hold','d',['forever'],'Azshara',38.6,33.2],["The Shaper's Terrace",'d',['forever'],"Un'Goro Crater",48.1,6.1],
   ['The Barrow Deeps','d',['forever'],'Winterspring',49.8,47.2],['The Barrow Deeps, Hyjal entrance','d',['forever'],'Mount Hyjal',69.5,62.3],['Hyjal Summit','d',['forever'],'Mount Hyjal',89.5,32.4],
+  ['The Arcatraz','d',BC,530,3315,1326],['The Botanica','d',BC,530,3419,1479],['The Mechanar','d',BC,530,2861,1545],['Tempest Keep (The Eye)','d',BC,530,3087,1365],["Zul'Aman",'d',['tbc','wrath'],530,6851,-7990],['Caverns of Time','t',BC,1,-8174,-4737],
+  ['Shado-Pan Monastery','d',PANDA,870,3646,2546],['Terrace of Endless Spring','d',PANDA,870,960,-49],["Mogu'shan Palace",'d',PANDA,870,1402,427],['Heart of Fear','d',PANDA,870,165,4068],['Siege of Orgrimmar','d',PANDA,870,1245,599],['Baradin Hold','d',PANDA,732,-1274,1050],
+  ['Gate of the Setting Sun','d',PANDA,'Vale of Eternal Blossoms',15.8,74.4],['Siege of Niuzao Temple','d',PANDA,'Townlong Steppes',34.7,81.7],
+  ['Throne of Thunder','d',PANDA,'Townlong Steppes',49.7,68.7,[50.6,73.4]], // the portals to the Isle of Thunder: Alliance, Horde
+  ['The MOTHERLODE!!','d',['retail'],'Zuldazar',39.3,71.5,[56.1,59.9]],['Operation: Mechagon','d',['retail'],'Mechagon Island',73.3,36.4],["Ny'alotha, the Waking City",'d',['retail'],870,1141,1466],
+  ['Priory of the Sacred Flame','d',['retail'],'Hallowfall',41.2,49.6],["Eco-Dome Al'dani",'d',['retail'],'Tazavesh',43.8,4.5],['Manaforge Omega','d',['retail'],"K'aresh",42.2,21.7],
+  ["Magisters' Terrace",'d',['retail'],2424,62.4,14.6],['Windrunner Spire','d',['retail'],2395,35.6,78.9],['Maisara Caverns','d',['retail'],2437,43.9,39.7],['Nexus-Point Xenas','d',['retail'],2405,64.7,61.8],['Den of Nalorakk','d',['retail'],2437,30,84.5],
+  ['The Blinding Vale','d',['retail'],2413,27.4,78],['Voidscar Arena','d',['retail'],2405,53.6,35.5],['Murder Row','d',['retail'],2393,56.6,61.1],['Altar of Fangs','d',['retail'],2509,47.3,68.2],
+  ['The Dreamrift','d',['retail'],2413,61.8,62.2],['The Voidspire','d',['retail'],2405,44.3,66.2],["March on Quel'Danas",'d',['retail'],2424,52.8,88.4],["The Unbinding of Kith'ix",'d',['retail'],2509,47.2,7.6],['Sporefall','d',['retail'],2413,73.4,66.4],['The Venomous Abyss','d',['retail'],2509,47.2,22.9],
 ];
+// Dungeons whose portal is far inside: where the way in is, so that routes end at a door and not on the hill above. The data keeps the portal too.
+// Uldaman, Wailing Caverns, Sunken Temple, Blackrock and Gnomeregan: almostgaming.com and Wowhead's Forever guides; The Hall of Thanes: gamingcy.com
+const ENTRY=[['Uldaman',ALL,0,-6092,-3139],['Wailing Caverns',ALL,1,-786,-1988],['Sunken Temple',OLD,0,-10434,-3820],['Blackrock Depths',ALL,0,-7352,-1108],['Gnomeregan',ALL,0,-5069,300],['The Hall of Thanes',['forever'],'Ironforge',43.5,52]];
+// Where someone without a flying mount can get to, when the portal itself is cut off on the ground map
+const ONFOOT=[['Hellfire Ramparts',BC,-379,3104],['The Nexus',['wrath','mop','retail'],3938,7079]];
 for(const v of ALL){const d=JSON.parse(fs.readFileSync(file(v))),n=d.pts.length;let moved=0,added=0;
   const box=(m,x,y,name)=>d.zones.findIndex(q=>q[1]===m&&q[0]===name&&x>=q[2]&&x<=q[4]&&y>=q[3]&&y<=q[5]);
   const cut=REMOVE.filter(r=>r[1].includes(v)).map(r=>r[0]);d.pts=d.pts.filter((p,i)=>i<d.nT||!(p[1]==='d'&&cut.includes(p[0])));
+  const all=n=>d.pts.some((p,i)=>i>=d.nT&&p[1]==='d'&&p[0]===n);
+  for(const [a,b,vs] of RENAME)if(vs.includes(v)&&all(b))d.pts=d.pts.filter((p,i)=>i<d.nT||!(p[1]==='d'&&p[0]===a)); // Retail lists some twice
   for(const [a,b,vs] of RENAME)if(vs.includes(v))for(const p of d.pts)if(p[1]==='d'&&p[0]===a)p[0]=b;
-  for(const [name,k,vs,a,b,c] of ADD){if(!vs.includes(v))continue;let m=a,x=b,y=c;if(typeof a==='string'){const q=d.zones.find(q=>q[0]===a);if(!q)throw Error(v+' has no '+a);m=q[1];x=q[4]-c/100*(q[4]-q[2]);y=q[5]-b/100*(q[5]-q[3])}
-    const now=[name,k,m,Math.round(x),Math.round(y),'n',-1],i=d.pts.findIndex((p,i)=>i>=d.nT&&p[0]===name);if(i<0){d.pts.push(now);added++}else if(d.pts[i][1]===k)now[6]=d.pts[i][6],d.pts[i]=now}
+  // a spot given as a zone (its name, or its in-game map number) with map coordinates, or as a world map with yards
+  const spot=(a,b,c)=>{if(typeof a==='number'&&a<2300||a===2706)return[a,b,c,-1];const z=d.zones.findIndex(q=>q[typeof a==='string'?0:6]===a),q=d.zones[z];if(!q)throw Error(v+' has no '+a);return[q[1],Math.round(q[4]-c/100*(q[4]-q[2])),Math.round(q[5]-b/100*(q[5]-q[3])),z]};
+  for(const [name,k,vs,a,b,c,horde] of ADD){if(!vs.includes(v))continue;const [m,x,y,z]=spot(a,b,c)
+    const now=[name,k,m,Math.round(x),Math.round(y),'n',z],same=d.pts.findIndex((p,i)=>i>=d.nT&&p[0]===name&&p[1]===k),i=same>=0?same:d.pts.findIndex((p,i)=>i>=d.nT&&p[0]===name&&(k!=='d'||p[2]===m&&Math.hypot(p[3]-x,p[4]-y)<900));if(horde)now[7]={h:spot(a,...horde).slice(1,3)};if(i<0){d.pts.push(now);added++}else if(d.pts[i][1]===k||k==='d')now[6]=d.pts[i][3]===now[3]&&d.pts[i][4]===now[4]?d.pts[i][6]:z,d.pts[i]=now}
+  const dungeon=n=>{const p=d.pts.find((p,i)=>i>=d.nT&&p[1]==='d'&&p[0]===n);if(!p)throw Error(v+' has no '+n);return p};
+  for(const [n,vs,a,b,c] of ENTRY)if(vs.includes(v)){const p=dungeon(n),[,x,y]=spot(a,b,c);p[7]={in:p[7]?.in||[p[3],p[4]]};p[3]=x;p[4]=y}
+  for(const [n,vs,x,y] of ONFOOT)if(vs.includes(v))dungeon(n)[7]={foot:[x,y]};
   for(const p of d.pts){if(p[1]==='z')continue;const cur=d.zones[p[6]],g=ground(P.landOf(v,p[2],p[3],p[4])),split=!OLD.includes(v)&&p[6]<0?['Northern Stranglethorn','The Cape of Stranglethorn'].find(n=>box(p[2],p[3],p[4],n)>=0):0,home=!'dtc'.includes(p[1])&&d.zones.find((q,i)=>p[0].length>8&&q[0].startsWith(p[0])&&d.pts.some(c=>c[1]==='c'&&c[0]===q[0])&&box(p[2],p[3],p[4],q[0])===i)?.[0],want=home||split||(DOOR[p[0]]&&p[1]==='d'?DOOR[p[0]]:g&&g.as(v).zoneAt(p[3],p[4])); // home: a city's own flight master reads best on the city map
     // city maps cover ground that belongs to the zone around them; Retail and Mists split Stranglethorn into two maps
     const city=cur&&d.pts.some(q=>q[1]==='c'&&q[0]===cur[0]);if(!want||cur&&cur[0]===want||p[1]!=='d'&&city&&!/tower|airship/.test(p[0])||cur&&/Stranglethorn/.test(cur[0])&&want==='Stranglethorn Vale')continue;

@@ -26,6 +26,8 @@ const defaultMount = (v, lvl) => {
   const order = v === 'retail' ? ['sky', 'g60'] : v === 'era' || v === 'forever' ? ['g60'] : ['f280', 'f150', 'f60', 'g100', 'g60'];
   return order.find(k => m.includes(k)) || 'foot';
 };
+// Lands where flying has to be learned separately: [level, level with the account-wide tome, name]
+const WINGS = { wrath: { 571: [77, 68, 'Northrend'] }, mop: { 571: [68, 68, 'Northrend'], 870: [90, 85, 'Pandaria'] } };
 const TAXI = 30; // measured yards per second
 const CITY = {
   sw: ['Stormwind', 0, -9004, 870], if: ['Ironforge', 0, -4613, -915], da: ['Darnassus', 1, 9655, 2510], ex: ['The Exodar', 530, -4031, -11569],
@@ -53,15 +55,23 @@ const NOTE = {
   forever: { 'Molten Core': SHUT, 'Blackwing Lair': SHUT, "Zul'Gurub": SHUT, "Ruins of Ahn'Qiraj": SHUT, "Ahn'Qiraj Temple": SHUT, Naxxramas: SHUT, 'City of Dalaran': 'needs the Dalaran Sewer Key: someone in the group must have done the quests for it.',
     'The Drowned City': 'has its entrance under water, in a cave off the coast.', 'The Barrow Deeps': 'can also be entered from Mount Hyjal.' },
   era: { Naxxramas: 'needs the Argent Dawn attunement before its portal in Plaguewood will take you in.' }, tbc: { Naxxramas: 'needs the Argent Dawn attunement before its portal in Plaguewood will take you in.' },
-  wrath: { Naxxramas: 'floats high above the ground. You need to fly up to it or be summoned.' }, mop: { Naxxramas: 'floats high above the ground. You need to fly up to it or be summoned.' }, retail: {}
+  wrath: { Naxxramas: 'floats high above the ground. You need to fly up to it or be summoned.' }, mop: { Naxxramas: 'floats high above the ground. You need to fly up to it or be summoned.' },
+  retail: { "Ny'alotha, the Waking City": 'opens in the Vale of Eternal Blossoms or in Uldum, whichever is under attack that week. This goes to the one in the Vale.', "The Unbinding of Kith'ix": "is entered from the Underbelly, below the back of the Vaults of Atal'Utek. This goes to the way down.", "Altar of Fangs": "is inside the Vaults of Atal'Utek.", 'The Venomous Abyss': "is inside the Vaults of Atal'Utek." }
 };
+for (const v of ['tbc', 'wrath', 'mop', 'retail']) for (const n of ['The Arcatraz', 'The Botanica', 'The Mechanar', 'Tempest Keep (The Eye)']) NOTE[v][n] = 'floats in the void off Netherstorm. You need to fly up to it or be summoned.';
+for (const v of ['mop', 'retail']) NOTE[v]['Throne of Thunder'] = 'is on the Isle of Thunder. This goes to your faction’s portal to the island, outside Shado-Pan Garrison.';
 const ALIAS = {
   sw: 'Stormwind City', stormwind: 'Stormwind City', org: 'Orgrimmar', orgri: 'Orgrimmar', if: 'Ironforge', uc: 'Undercity', tb: 'Thunder Bluff', darn: 'Darnassus', dar: 'Darnassus', exo: 'The Exodar',
   smc: 'Silvermoon City', sm: 'Scarlet Monastery', shat: 'Shattrath City', shatt: 'Shattrath City', dala: 'Dalaran', bb: 'Booty Bay', xr: 'The Crossroads', xroads: 'The Crossroads', crossroads: 'The Crossroads', stv: 'Stranglethorn Vale',
   gadget: 'Gadgetzan', gadg: 'Gadgetzan', theramore: 'Theramore Isle', brd: 'Blackrock Depths', brs: 'Blackrock Spire', lbrs: ['Lower Blackrock Spire', 'Blackrock Spire'], ubrs: ['Upper Blackrock Spire', 'Blackrock Spire'], mc: 'Molten Core', bwl: 'Blackwing Lair', ony: "Onyxia's Lair", zg: "Zul'Gurub",
   aq20: "Ruins of Ahn'Qiraj", aq40: "Ahn'Qiraj Temple", aq: "Ahn'Qiraj Temple", naxx: 'Naxxramas', dm: 'Deadmines', vc: 'Deadmines', wc: 'Wailing Caverns', sfk: 'Shadowfang Keep', bfd: 'Blackfathom Deeps', stocks: 'Stormwind Stockade', gnomer: 'Gnomeregan',
   rfk: 'Razorfen Kraul', rfd: 'Razorfen Downs', rfc: 'Ragefire Chasm', ulda: 'Uldaman', zf: "Zul'Farrak", mara: 'Maraudon', st: 'Sunken Temple', scholo: 'Scholomance', strat: 'Stratholme', dme: 'Dire Maul',
-  epl: 'Eastern Plaguelands', wpl: 'Western Plaguelands', ungoro: "Un'Goro Crater", kara: 'Karazhan', bt: 'Black Temple', ssc: 'Serpentshrine Cavern', za: "Zul'Aman", mgt: "Magisters' Terrace", swp: 'The Sunwell', icc: 'Icecrown Citadel', hfp: 'Hellfire Peninsula',
+  epl: 'Eastern Plaguelands', wpl: 'Western Plaguelands', ungoro: "Un'Goro Crater", kara: 'Karazhan', bt: 'Black Temple', ssc: 'Serpentshrine Cavern', za: "Zul'Aman", mgt: "Magisters' Terrace", swp: 'Sunwell Plateau', sunwell: 'Sunwell Plateau',
+  tk: 'Tempest Keep (The Eye)', eye: 'Tempest Keep (The Eye)', bm: 'The Black Morass', ohb: 'Old Hillsbrad Foothills', durnholde: 'Old Hillsbrad Foothills', ramps: 'Hellfire Ramparts', bf: 'The Blood Furnace', shh: 'The Shattered Halls', mag: "Magtheridon's Lair",
+  togc: 'Trial of the Crusader', toc: 'Trial of the Champion', voa: 'Vault of Archavon', os: 'The Obsidian Sanctum', eoe: 'The Eye of Eternity', uk: 'Utgarde Keep', up: 'Utgarde Pinnacle', dtk: "Drak'Tharon Keep",
+  soo: 'Siege of Orgrimmar', tot: 'Throne of Thunder', hof: 'Heart of Fear', toes: 'Terrace of Endless Spring', msv: "Mogu'shan Vaults", msp: "Mogu'shan Palace", spm: 'Shado-Pan Monastery', gss: 'Gate of the Setting Sun', snt: 'Siege of Niuzao Temple', tjs: 'Temple of the Jade Serpent',
+  openingofthedarkportal: 'The Black Morass', escapefromdurnholde: 'Old Hillsbrad Foothills', battleformounthyjal: 'Hyjal Summit', // names from the game files, kept for old links
+  icc: 'Icecrown Citadel', hfp: 'Hellfire Peninsula',
   dorn: 'Dornogal', bora: 'Boralus', valdra: 'Valdrakken', cot: 'Caverns of Time', lhc: "Light's Hope Chapel", brm: 'Blackrock Depths', hyjal: 'Mount Hyjal', chillwind: 'Chillwind Camp'
 };
 const VERB = { walk: 'Ride', fly: 'Fly', taxi: 'Flight path', boat: 'Boat', zeppelin: 'Zeppelin', airship: 'Airship', portal: 'Portal', tele: 'Teleport', passage: 'Passage', tram: 'Tram', lift: 'Lift' };
@@ -76,6 +86,22 @@ function lev(a, b) {
     for (let j = 1; j <= b.length; j++) { const t = p[j]; p[j] = Math.min(p[j] + 1, p[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = t; }
   }
   return p[b.length];
+}
+// How many letters a typo may cost, by word length. Short, so one place never turns into another
+const room = w => w.length < 4 ? 0 : w.length < 6 ? 1 : w.length < 11 ? 2 : 3;
+// Letters wrong between what was typed (n) and a name (t), word by word; Infinity when it is not the same name
+// two neighbouring letters swapped, "bya" for "bay", are one slip
+const swapped = (w, q) => { if (w.length !== q.length || w.length < 3) return false; let i = 0; while (i < w.length && w[i] === q[i]) i++; return w[i] === q[i + 1] && w[i + 1] === q[i] && w.slice(i + 2) === q.slice(i + 2); };
+function typo(n, t) {
+  const a = n.split(' '), b = t.split(' ');
+  if (a.length === 1 || b.length === 1) { const x = a.join(''), y = b.join(''), e = x !== y && swapped(x, y) ? 1 : lev(x, y); if (e <= room(x)) return e; }
+  let sum = 0; const left = b.slice();
+  for (const w of a) {
+    let best = Infinity, at = -1;
+    left.forEach((q, i) => { if (q !== w && swapped(w, q)) { if (1 < best) { best = 1; at = i; } return; } const e = q === w ? 0 : w.length > 2 && q.startsWith(w) ? .2 : Math.min(lev(w, q), w.length > 5 ? lev(w, q.slice(0, w.length)) + .5 : Infinity); if (e <= room(w) + (e % 1 ? .5 : 0) && e < best) { best = e; at = i; } });
+    if (at < 0) return Infinity; sum += best; left.splice(at, 1);
+  }
+  return sum <= 3.5 ? sum + left.length * .1 : Infinity;
 }
 const REG = { 2222: [['oribos', -1834, 1400], ['maw', 4400, 6600], ['rev', -3391, 5462], ['mal', 2579, -2517], ['ard', -6608, 682], ['bas', -4000, -4600]], 1669: [['kro', 700, 1500], ['ere', 4900, 9900], ['ant', -2635, 8698]] };
 
@@ -94,7 +120,7 @@ class World {
     // quest-only flights, such as "Nagrand - PvP - Attack Run", are no use to a traveller
     const quest = p => (v === 'tbc' || v === 'wrath') && p[0].includes(' - '); this.taxi = d.taxi.filter(t => !quest(d.pts[t[0]]) && !quest(d.pts[t[1]]));
     this.places = [];
-    for (let i = d.nT; i < d.pts.length; i++) { const p = d.pts[i]; if (quest(p)) continue; this.places.push({ name: p[0], k: p[1], m: p[2], x: p[3], y: p[4], z: p[6], n: norm(p[0]) }); }
+    for (let i = d.nT; i < d.pts.length; i++) { const p = d.pts[i]; if (quest(p)) continue; this.places.push({ name: p[0], k: p[1], m: p[2], x: p[3], y: p[4], z: p[6], n: norm(p[0]), ...p[7] }); } // p[7]: in, h and foot, see tools/fix-places.js
     // map notes about vendors: "Halfhill Cooking" is just Halfhill, and quartermasters stand in towns that are listed anyway
     const job = / (Archaeology|Blacksmith|Cooking|Fishing|Mining|Tailoring|Flight Trainer|\S+ Quartermaster)$/, known = new Set(this.places.map(p => p.name));
     this.places = this.places.filter(p => { if (p.name.startsWith('Steward of the Day')) return false; if (p.k !== 't' || !job.test(p.name)) return true; if (/Quartermaster$/.test(p.name)) return false; const n = p.name.replace(job, ''); if (known.has(n)) return false; known.add(n); p.name = n; p.n = norm(n); return true; });
@@ -127,26 +153,33 @@ class World {
   }
   lands(p) { return [...new Set(p.map(q => this.landOf(...q)))].filter(f => LANDS[this.v].includes(f)); }
   sameLand(a, b) { if (a[0] !== b[0]) return false; const p = this.land(...a), q = this.land(...b); return p === '0' || q === '0' || p === q; }
-  canFly(m, x, y) {
+  // o: level and tome (the account-wide tome is known); without a level, anyone who can fly there at all
+  canFly(m, x, y, o = {}) {
+    const w = WINGS[this.v]?.[m]; if (w && o.level != null && o.level < w[o.tome ? 1 : 0]) return false;
     if (this.v === 'era' || this.v === 'forever') return false;
     const r = this.region(m, x, y);
     if (m === 530) return r === '530o';
     if (this.v === 'tbc') return false; if (this.v === 'wrath') return m === 571;
     return ![1064, 1669, 2706, 2916].includes(m) && r !== '2222maw' && r !== '2222oribos';
   }
+  // why a flying mount stays on the ground on this route
+  grounded(r, o) {
+    if (!MOUNTS[o.mount]?.[2]) return ''; for (const s of r?.steps || []) { const w = s.k === 'walk' && s.y > 150 && WINGS[this.v]?.[s.to.m]; if (w && o.level < w[o.tome ? 1 : 0]) return `Flying in ${w[2]} starts at level ${w[0]}${w[1] < w[0] ? `, or ${w[1]} with the account-wide tome` : ''}, so this route rides there.`; }
+    return '';
+  }
   zoneName(m, x, y, z) { if (z >= 0 && this.zones[z]) return this.zones[z][0]; return this.maps[m]; }
   zoneAt(m, x, y) { let b = -1, s = 9; this.zones.forEach((z, i) => { if (z[1] !== m || x < z[2] || x > z[4] || y < z[3] || y > z[5]) return; const e = Math.max(Math.abs(x - (z[2] + z[4]) / 2) / (z[4] - z[2]), Math.abs(y - (z[3] + z[5]) / 2) / (z[5] - z[3])); if (e < s) { s = e; b = i; } }); return b; }
   coords(m, x, y, z) { const q = this.zones[z]; if (!q || q[1] !== m) return ''; const a = (q[5] - y) / (q[5] - q[3]) * 100, b = (q[4] - x) / (q[4] - q[2]) * 100; return a < 0 || b < 0 || a > 100 || b > 100 ? '' : a.toFixed(0) + ', ' + b.toFixed(0); }
   continent(p) {
     const m = p.m;
-    if (this.v === 'retail' && m === 0 && p.x > 4600) return "Quel'Thalas (Midnight)";
+    if (this.v === 'retail' && m === 0 && (p.x > 4600 || this.zones[p.z]?.[0] === "Zul'Aman")) return "Quel'Thalas (Midnight)";
     if (m === 530) { const r = this.region(m, p.x, p.y); if (r !== '530o') return r === '530a' ? 'Azuremyst Isles' : "Quel'Thalas" + (this.v === 'retail' ? ' (old)' : ''); }
     if (this.landOf(m, p.x, p.y) === 533) return "Vashj'ir";
     return this.maps[m];
   }
   where(p) { const z = this.zones[p.z], c = this.continent(p); return z && z[0] !== p.name && z[0] !== c ? z[0] + ', ' + c : c; }
   // the place a nickname stands for, or undefined
-  alias(n) { const l = [ALIAS[norm(n).replace(/ /g, '')] || []].flat().map(norm), has = (a, f) => this.places.some(p => f(p.n, a)); return l.find(a => has(a, (t, a) => t === a)) || l.find(a => has(a, (t, a) => t.startsWith(a))) || l.find(a => has(a, (t, a) => (' ' + t + ' ').includes(' ' + a + ' '))); }
+  alias(n) { const key = norm(n).replace(/ /g, ''), l = [Object.hasOwn(ALIAS, key) ? ALIAS[key] : []].flat().map(norm), has = (a, f) => this.places.some(p => f(p.n, a)); return l.find(a => has(a, (t, a) => t === a)) || l.find(a => has(a, (t, a) => t.startsWith(a))) || l.find(a => has(a, (t, a) => (' ' + t + ' ').includes(' ' + a + ' '))); }
   // the player named this place outright, so near misses are only noise
   exact(q, p) { const n = norm(q), a = this.alias(q); return n === p.n || !!a && (p.n === a || p.n.startsWith(a)); }
   // words that find this very place again: names can repeat, as Dalaran does
@@ -180,14 +213,19 @@ class World {
       else if (n.startsWith(t + ' ') && n.slice(t.length + 1).split(' ').every(a => (' ' + norm(this.where(p))).includes(' ' + a))) s = 61; // "dalaran broken isles"
       else if (n.length > 2 && t.replace(/ /g, '').includes(n.replace(/ /g, ''))) s = 46;
       else if (n.length > 3) {
-        const full = lev(n, t), pre = lev(n, t.slice(0, n.length)), e = Math.min(full, pre + .5);
-        if (e <= Math.max(1, n.length * .34)) s = 40 - e * 5;
+        const e = typo(n, t);
+        if (e < 9) s = 40 - e * 5;
         else { const w = n.split(' '), z = norm(this.where(p)); if (w.length > 1 && w.every(a => (' ' + t + ' ' + z).includes(' ' + a))) s = 38; }
       }
       if (s) out.push([s + KB[p.k] + (this.v === 'retail' && p.m === 0 && p.x > 4600 ? 2 : 0), p]);
     }
     if (/^\S+ \S/.test(n)) for (const o of out) if (norm(this.where(o[1])).includes(n.split(' ').pop())) o[0] += 2;
     return out.sort((a, b) => b[0] - a[0] || a[1].name.length - b[1].name.length).slice(0, lim).map(o => o[1]);
+  }
+  // names that look a little like q, to ask about when nothing matches
+  suggest(q) {
+    const n = norm(q), big = n.split(' ').filter(w => w.length > 4); if (n.length < 4) return [];
+    return this.places.map(p => [lev(n, p.n) / Math.max(n.length, p.n.length) - (big.some(w => (' ' + p.n + ' ').includes(' ' + w + ' ')) ? .25 : 0), p]).filter(x => x[0] < .42).sort((a, b) => a[0] - b[0]).slice(0, 3).map(x => x[1]);
   }
   // the side a town belongs to, going by its flight masters
   townOf(p) { if (p.f === undefined) { const l = this.pts.filter((q, i) => i < this.nT && q[2] === p.m && (q[1] === 'f' || q[1] === 'w') && q[0] === p.name && Math.hypot(q[3] - p.x, q[4] - p.y) < 400 && q[5]); p.f = l.length && l.every(q => q[5] === l[0][5]) ? l[0][5] : 'n'; } return p.f; }
@@ -219,7 +257,9 @@ class World {
   }
   // o: side, level, mount, cls, hearth (place), dala, pref, avoid:Set, noTele, noShip, noTaxi
   route(S, G, o) {
-    const n = this.nT, side = o.side, g = this.base(side, o.brave), M = MOUNTS[o.mount] || MOUNTS.foot, avoid = o.avoid || new Set();
+    // some dungeons are entered elsewhere by the Horde, or on foot
+    const M = MOUNTS[o.mount] || MOUNTS.foot, spot = p => { if (p.h && o.side === 'h') p = { ...p, x: p.h[0], y: p.h[1] }; if (p.foot && !(M[2] && this.canFly(p.m, p.x, p.y, o))) p = { ...p, x: p.foot[0], y: p.foot[1], in: [p.x, p.y] }; return p; }; S = spot(S); G = spot(G);
+    const n = this.nT, side = o.side, g = this.base(side, o.brave), avoid = o.avoid || new Set();
     const pts = this.pts, band = o.level <= 20 ? 16 : o.level <= 40 ? 4 : 1, DF = [1, 1.15, 1.6, 4], hop = o.pref === 'simple' ? 150 : 0;
     const extra = [[S.name, 's', S.m, S.x, S.y, 'n', S.z], [G.name, 'g', G.m, G.x, G.y, 'n', G.z]], tele = [];
     const addTele = (p, label, t, id) => { if (id && (avoid.has('t' + id) || id !== 'dala' && !canTele(this.v, id, o.level))) return; extra.push([p[0], 'x', p[1], p[2], p[3], 'n', this.zoneAt(p[1], p[2], p[3])]); tele.push([n + extra.length - 1, label, t, id]); };
@@ -266,7 +306,7 @@ class World {
         for (const [j, y, d] of g.walk[u]) walkTo(j, y, d);
       }
       for (const [j, y] of xw[u] || []) walkTo(j, y, 0);
-      const onGraph = graphed(p), fly = M[2] && this.canFly(...a);
+      const onGraph = graphed(p), fly = M[2] && this.canFly(...a, o);
       if (!onGraph || fly) {
         const r = reg(u), F = fly ? M[2] : ground, f = fly ? 1.05 : 1.35, take = fly ? 4 : 0;
         const each = j => { if (j === u) return; const q = P(j), d = Math.hypot(q[3] - p[3], q[4] - p[4]); if (!fly && p[2] < 2 && !this.sameLand(a, q.slice(2, 5))) return; if (!(fly && d > 150) && (onGraph || graphed(q) || sky(p) !== sky(q))) return; const t = d * f / F + (d > 150 ? take : 0); go(j, t, { k: fly && d > 150 ? 'fly' : 'walk', t, y: d * f, d: 0 }); };
@@ -276,7 +316,7 @@ class World {
     }
     if (!isFinite(cost[n + 1]) || cost[n + 1] >= 1e5) return null;
     const chain = []; for (let u = n + 1; u !== n; u = prev[u]) chain.push([prev[u], u, via[u]]); chain.reverse();
-    const pos = u => { const p = P(u % N); return { m: p[2], x: p[3], y: p[4], z: p[6], name: p[0], kind: p[1], i: u % N, side }; };
+    const pos = u => { const p = P(u % N); return { m: p[2], x: p[3], y: p[4], z: p[6], name: p[0], kind: p[1], i: u % N, side, ...(u === n + 1 && G.in ? { in: G.in } : {}) }; };
     const steps = []; let cur = null;
     for (const [a, b, e] of chain) {
       const A = pos(a), B = pos(b);
@@ -303,7 +343,7 @@ class World {
     if (s.k === 'walk' || s.k === 'fly') {
       const nx = next && { taxi: 'the flight master', boat: 'the dock', zeppelin: 'the zeppelin tower', airship: 'the airship', portal: 'the portal', passage: 'the passage', tram: 'the Deeprun Tram', lift: 'the lift' }[next.k];
       const via = [...new Set(s.via.filter(v => !s.real || s.real.pts.some((p, i, a) => { const q = a[i + 1] || p, X = q[0] - p[0], Y = q[1] - p[1], L = X * X + Y * Y, t = L ? Math.max(0, Math.min(1, ((v.x - p[0]) * X + (v.y - p[1]) * Y) / L)) : 0; return Math.hypot(v.x - p[0] - t * X, v.y - p[1] - t * Y) < 160; })).map(v => this.label(v)))].filter(n => ![to, this.label(s.from)].some(o => bare(o) === bare(n))).slice(0, 4);
-      return [last && s.to.kind === 'g' ? `${V} to ${s.to.name}` : nx ? `${V} to ${nx} ${s.to.kind === 'x' ? '' : 'in ' + this.nameOf(s.to.i, s.to.kind === 'l', s.to.side)}`.trim() : `${V} to ${to}`, `${spot} on the map` + (via.length ? `, by way of ${via.join(', ')}` : ''), null];
+      return [last && s.to.kind === 'g' ? `${V} to ${s.to.name}` : nx ? `${V} to ${nx} ${s.to.kind === 'x' ? '' : 'in ' + this.nameOf(s.to.i, s.to.kind === 'l', s.to.side)}`.trim() : `${V} to ${to}`, `${spot} on the map` + (via.length ? `, by way of ${via.join(', ')}` : '') + (last && s.to.in ? `. That is the way in; the dungeon’s portal is about ${Math.max(10, Math.round(Math.hypot(s.to.in[0] - s.to.x, s.to.in[1] - s.to.y) / 10) * 10)} yards further inside` : ''), null];
     }
     if (s.k === 'tele') return [`Use ${s.label === 'Mage teleport' ? 'Teleport: ' + s.to.name : s.label}`, `Takes you to ${s.to.name}`, s.tid ? 't' + s.tid : null, s.label === 'Mage teleport' ? 'Teleport: ' + s.to.name : s.label];
     const dest = s.bn && !/dock|within|travel to|^enter|^exit|^leave|captain|tunnel to|traverse|teleport to|sanctum|earthshrine/i.test(s.bn) ? clean(s.bn) : this.nameOf(s.to.i, true, s.to.side);

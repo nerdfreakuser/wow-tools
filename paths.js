@@ -131,7 +131,9 @@ Ground.refine = (W, routes, g, o) => {
     if (gap) p.steps[p.steps.length - 1].text += ` ${goal} is about ${round(gap)} yards further ${COMPASS[(Math.round(Math.atan2(s.to.y - near.y, s.to.x - near.x) / (Math.PI / 4)) + 8) % 8]}.`;
     // Thunder Bluff sits on top of its lifts, which the ground map can't show
     const tb = 'Thunder Bluff', first = p.steps[0], end = p.steps[p.steps.length - 1]; if (G.m === 1 && p.off > 25 && first) { const A = W.nameOf && W.label(s.from).includes(tb), B = to.includes(tb); if (A && !B) first.text = 'Take a lift down from ' + tb + '. ' + first.text; if (B && !A) end.text += ' Take a lift up.'; }
-    for (const d of p.steps) { const z = W.zones.findIndex(q => q[0] === d.zone && q[1] === G.m), c = z < 0 ? '' : W.coords(G.m, d.x, d.y, z); d.at = c ? `${d.zone} ${c}` : ''; }
+    // a walk inside one city reads best on the city's own map
+    const cz = s.from.z === s.to.z && W.zones[s.to.z], city = cz && W.places.some(q => q.k === 'c' && q.name === cz[0]) ? s.to.z : -1;
+    for (const d of p.steps) { const in_ = city >= 0 && W.coords(G.m, d.x, d.y, city), z = in_ ? city : W.zones.findIndex(q => q[0] === d.zone && q[1] === G.m), c = z < 0 ? '' : W.coords(G.m, d.x, d.y, z); d.at = c ? `${in_ ? cz[0] : d.zone} ${c}` : ''; }
   });
   if (o.pref === 'fast' && routes.length > 1) routes.sort((a, b) => a.time - b.time);
   // two choices that turned out to be the same walk become one

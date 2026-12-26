@@ -89,7 +89,10 @@ for (const side of f ? [f] : ['a', 'h']) {
     if (!text) console.log('\nNo TomTom list: this route has no point on a map to aim for.');
     else {
       console.log(`\n${code === 'addon' ? 'ADDON CODE (one line; type /route in the game and paste)' : 'TOMTOM LIST (type /ttpaste in the game, paste, press Paste)'}, best route only:\n${text}`);
-      if (o.save) { fs.writeFileSync(o.save, text); console.log(`(also saved to ${path.resolve(o.save)})`); }
+      if (o.save) {
+        const to = path.resolve(o.save), why = { ENOENT: 'that folder does not exist', EISDIR: 'that is a folder, not a file', EACCES: 'no permission to write there', EPERM: 'no permission to write there', EROFS: 'that place is read-only' };
+        try { fs.writeFileSync(to, text); console.log(`(also saved to ${to})`); } catch (e) { console.log(`(NOT saved to ${to}: ${why[e.code] || e.code}. The code above is complete.)`); }
+      }
     }
   }
   // The part after # stays in the browser; it is not sent to the site.

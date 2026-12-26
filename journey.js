@@ -27,12 +27,14 @@ function walk(s) {
   if (hyp(out[out.length - 1], end) > 6) out.push([...end, 0, -1]);
   return [out, steps.map((d, i) => [i === steps.length - 1 ? out.length - 1 : out.findIndex(p => p[3] === i), d.text, d.warn, d.foe])];
 }
-// r: a route from plan(), after Ground.refine. ts: describe() of each step. o: { from, to, side }
+// the same warning the page gives for a whole step
+const road = (s, level) => s.d >= 2 && level ? `${s.d === 3 ? 'Very dangerous' : 'Risky'} road at level ${level}` : '';
+// r: a route from plan(), after Ground.refine. ts: describe() of each step. o: { from, to, side, level }
 function forAddon(W, r, ts, o) {
   const rec = [['V', W.v, o.side, enc(o.from), enc(o.to), Math.round(r.time)]];
   const place = (k, p) => rec.push([k, p.m, Math.round(p.x), Math.round(p.y)]);
   r.steps.forEach((s, i) => {
-    rec.push(['S', s.k, Math.round(s.t), enc(ts[i][0]), enc([ts[i][1], s.foes && W.guards(s)].filter(Boolean).join('. '))]);
+    rec.push(['S', s.k, Math.round(s.t), enc(ts[i][0]), enc([ts[i][1], road(s, o.level), s.foes && W.guards(s)].filter(Boolean).join('. '))]);
     if (s.k !== 'walk' && s.k !== 'fly') { if (s.k !== 'tele') place('A', s.from); return place('B', s.to); }
     const [pts, says] = walk(s), f = ['P', s.from.m]; let x = 0, y = 0;
     for (const p of pts) { const X = Math.round(p[0]), Y = Math.round(p[1]); f.push(X - x, Y - y); x = X; y = Y; }
@@ -41,7 +43,7 @@ function forAddon(W, r, ts, o) {
   const body = rec.map(f => f.join(',')).join(';'); return `WTJ1;${sum(body)};${body}`;
 }
 // TomTom points at the last line it is given, so the lines run from the end of the trip to the start
-function forTomTom(W, r, ts) {
+function forTomTom(W, r, ts, level) {
   let n = 0; const l = [], add = (m, x, y, zone, text, k) => { // k: the instruction's own number, if it has one
     let z = W.zones.findIndex(q => q[0] === zone && q[1] === m), q = W.zones[z]; const inside = q => q && x >= q[2] && x <= q[4] && y >= q[3] && y <= q[5];
     if (!inside(q)) q = W.zones[W.zoneAt(m, x, y)]; if (!q || !q[6]) return;
@@ -54,7 +56,7 @@ function forTomTom(W, r, ts) {
     if (s.k !== 'walk' && s.k !== 'fly') return add(s.from.m, s.from.x, s.from.y, null, dot(ts[i][0]));
     // extra points on the long bends, so the arrow doesn't aim through a hill
     const [pts, says] = walk(s), keep = says.map(q => q[0]), k = thin(pts, [0, ...keep, pts.length - 1], 60).slice(1); let j = 0;
-    for (const q of k) { while (j < says.length - 1 && says[j][0] < q) j++; const t = says[j]?.[1] ? says[j][1] + (says[j][3] ? ` Careful: ${says[j][3]}.` : '') : dot(ts[i][0]); if (!q || l.text !== t || l.step !== i) n++; l.text = t; l.step = i; add(s.from.m, pts[q][0], pts[q][1], s.real?.steps[j]?.zone, t, n); }
+    for (const q of k) { while (j < says.length - 1 && says[j][0] < q) j++; const t = says[j]?.[1] ? says[j][1] + (says[j][3] ? ` Careful: ${says[j][3]}.` : '') + (!j && road(s, level) ? ` ${road(s, level)}.` : '') : dot(ts[i][0]); if (!q || l.text !== t || l.step !== i) n++; l.text = t; l.step = i; add(s.from.m, pts[q][0], pts[q][1], s.real?.steps[j]?.zone, t, n); }
   });
   return l.map(p => `/way ${p.at} ${p.text}`).reverse().join('\n');
 }

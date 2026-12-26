@@ -91,7 +91,7 @@ for (const side of f ? [f] : ['a', 'h']) {
   });
   if (code) {
     const ts = rs[0].steps.map((s, n) => W.describe(s, rs[0].steps[n + 1], n === rs[0].steps.length - 1, mount));
-    const text = code === 'addon' ? Journey.forAddon(W, rs[0], ts, { from: a.name, to: b.name, side }) : Journey.forTomTom(W, rs[0], ts);
+    const text = code === 'addon' ? Journey.forAddon(W, rs[0], ts, { from: a.name, to: b.name, side, level }) : Journey.forTomTom(W, rs[0], ts, level);
     if (!text) console.log('\nNo TomTom list: this route has no point on a map to aim for.');
     else {
       console.log(`\n${code === 'addon' ? 'ADDON CODE (one line; type /route in the game and paste)' : 'TOMTOM LIST (type /ttpaste in the game, paste, press Paste)'}, best route only:\n${text}`);

@@ -30,6 +30,8 @@ const defaultMount = (v, lvl) => {
 const WINGS = { wrath: { 571: [77, 68, 'Northrend'] }, mop: { 571: [68, 68, 'Northrend'], 870: [90, 85, 'Pandaria'] } };
 // guarded towns without a flight master in some versions
 const HOMES = { a: ['Goldshire', 'Kharanos', 'Dolanaar', 'Azure Watch'], h: ['Razor Hill', 'Brill', 'Bloodhoof Village', "Sen'jin Village", 'Falconwing Square', 'Fairbreeze Village'] };
+// Places without a flight master that guards hold, on the old continents: [name, side, versions; all if left out]. Silverwind Refuge is a Horde flight master from Mists on.
+const HELD = [['Silverwing Outpost', 'a'], ['Silverwing Grove', 'a'], ['Northshire Abbey', 'a'], ['Warsong Labor Camp', 'h'], ['Silverwind Refuge', 'a', ['era', 'forever', 'tbc', 'wrath']]];
 const GUARDS = 240; // seconds worth spending to keep out of an enemy town
 const TAXI = 30; // measured yards per second
 const CITY = {
@@ -141,7 +143,7 @@ class World {
   constructor(v, d) {
     const { land, ...rest } = d; Object.assign(this, rest); this.grids = land || {}; this.v = v; this.classic = !!VERSIONS[v].classic;
     // quest-only flights, such as "Nagrand - PvP - Attack Run", are no use to a traveller
-    const quest = p => (v === 'tbc' || v === 'wrath') && p[0].includes(' - '); this.taxi = d.taxi.filter(t => !quest(d.pts[t[0]]) && !quest(d.pts[t[1]]));
+    const quest = p => (v === 'tbc' || v === 'wrath') && p[0].includes(' - '); this.quest = quest; this.taxi = d.taxi.filter(t => !quest(d.pts[t[0]]) && !quest(d.pts[t[1]]));
     this.places = [];
     for (let i = d.nT; i < d.pts.length; i++) { const p = d.pts[i]; if (quest(p)) continue; this.places.push({ name: p[0], k: p[1], m: p[2], x: p[3], y: p[4], z: p[6] < 0 && p[1] !== 'z' ? this.zoneAt(p[2], p[3], p[4]) : p[6], n: norm(p[0]), ...p[7] }); } // p[7]: in, h and foot, see tools/fix-places.js
     // map notes about vendors: "Halfhill Cooking" is just Halfhill, and quartermasters stand in towns that are listed anyway
@@ -275,11 +277,17 @@ class World {
   // towns whose guards attack this side: flight masters of the other side with none of ours beside them, home towns that have none, and capitals.
   // r: this close is worth a warning, R: walking paths start to bend away
   foes(side) {
-    const c = (this.foe_ ||= {}); if (c[side]) return c[side]; const own = this.pts.slice(0, this.nT).filter(p => p[1] === 'f' && (p[5] === side || p[5] === 'n')), l = c[side] = [], who = side === 'a' ? 'Horde' : 'Alliance';
+    const c = (this.foe_ ||= {}); if (c[side]) return c[side]; const fm = this.pts.slice(0, this.nT).filter(p => p[1] === 'f' && !this.quest(p)), own = fm.filter(p => p[5] === side || p[5] === 'n'), l = c[side] = [], who = side === 'a' ? 'Horde' : 'Alliance';
     const add = (name, m, x, y, r) => { if (/Garrison|Lunarfall|Thunder Bluff/.test(name) || this.sky(m, x, y) || this.aboard(m, x, y) || own.some(p => p[2] === m && Math.hypot(p[3] - x, p[4] - y) < 400)) return; l.push({ name: name.replace(/ \((Alliance|Horde)\)/, ''), who, m, x, y, r, R: r === 100 ? 220 : 420, land: this.landOf(m, x, y) }); };
-    for (const p of this.pts.slice(0, this.nT)) if (p[1] === 'f' && p[5] !== side && p[5] !== 'n' && !this.hostile({ k: 'c', name: p[0], m: p[2] }, side)) add(p[0], p[2], p[3], p[4], 100);
-    for (const p of this.places) if (this.hostile(p, side)) add(p.name, p.m, p.x, p.y, 300); else if (p.k === 't' && HOMES[side === 'a' ? 'h' : 'a'].includes(p.name) && !l.some(q => q.name === p.name)) add(p.name, p.m, p.x, p.y, 100);
+    for (const p of fm) if (p[5] !== side && p[5] !== 'n' && !this.hostile({ k: 'c', name: p[0], m: p[2] }, side)) add(p[0], p[2], p[3], p[4], 100);
+    for (const p of this.places) if (this.hostile(p, side)) add(p.name, p.m, p.x, p.y, 300); else if (p.k === 't' && (HOMES[side === 'a' ? 'h' : 'a'].includes(p.name) || p.m < 2 && HELD.some(q => q[0] === p.name && q[1] !== side && (!q[2] || q[2].includes(this.v)))) && !l.some(q => q.name === p.name)) add(p.name, p.m, p.x, p.y, 100);
     return l;
+  }
+  // ground our own or neutral guards hold: round a flight master, or in or just outside a city that isn't the other side's
+  homeOn(land, side) {
+    const c = (this.homeL ||= {}), k = land + side; if (c[k]) return c[k];
+    const fm = this.pts.slice(0, this.nT).filter(p => p[1] === 'f' && !this.quest(p) && (p[5] === side || p[5] === 'n') && this.landOf(p[2], p[3], p[4]) === land), cs = this.places.filter(p => p.k === 'c' && !this.hostile(p, side)), city = new Set(cs.map(p => p.name)), out = cs.filter(p => this.landOf(p.m, p.x, p.y) === land);
+    return c[k] = q => !!q.a && city.has(q.a[1]) || fm.some(p => Math.hypot(p[3] - q.x, p[4] - q.y) < 250) || out.some(p => Math.hypot(p.x - q.x, p.y - q.y) < 500);
   }
   foesOn(land, side) { const c = (this.foeL ||= {}); return c[land + side] ||= this.foes(side).filter(f => f.land === land); }
   nameOf(i, city, side) {
@@ -298,11 +306,12 @@ class World {
     if (this.classic && !this.measured) for (let i = 0; i < n; i++) if (this.pts[i][2] < 2 && (this.pts[i][1] === 'l' || !g.walk[i].length)) for (const [j, y] of this.near(this.pts[i], 6, 2200)) if (j !== i) { g.walk[i].push([j, y, 0]); g.walk[j].push([i, y, 0]); }
     return this[key] = g;
   }
-  // how risky the stored roads along this path are, at each level band: both ends of the road lie by the path
+  // how risky the stored roads along this path are, at each level band: both ends of the road lie by the path, or one end and most of the way between them
   roads(path, m, side) {
-    const by = new Set(), run = path.run.filter((q, i) => i % 6 === 0 || i === path.run.length - 1); let out = 0;
-    for (const j of this.byMap[m] || []) { const p = this.pts[j]; if (j < this.nT && run.some(q => Math.hypot(q.x - p[3], q.y - p[4]) < 350)) by.add(j); }
-    for (const [a, b, , da, dh] of this.walk || []) { const d = side === 'a' ? da : dh; if (d > 0 && by.has(a) && by.has(b)) for (const k of [1, 4, 16]) out += Math.max(0, (Math.floor(d / k) % 4) - (Math.floor(out / k) % 4)) * k; }
+    const by = new Set(), run = path.run.filter((q, i) => i % 6 === 0 || i === path.run.length - 1), close = (x, y) => run.some(q => Math.hypot(q.x - x, q.y - y) < 350); let out = 0;
+    for (const j of this.byMap[m] || []) { const p = this.pts[j]; if (j < this.nT && close(p[3], p[4])) by.add(j); }
+    const along = (a, b) => { const A = this.pts[a], B = this.pts[b]; let n = 0; for (const t of [.17, .33, .5, .67, .83]) if (close(A[3] + (B[3] - A[3]) * t, A[4] + (B[4] - A[4]) * t)) n++; return n >= 4; };
+    for (const [a, b, , da, dh] of this.walk || []) { const d = side === 'a' ? da : dh; if (d > 0 && (by.has(a) && by.has(b) || (by.has(a) || by.has(b)) && along(a, b))) for (const k of [1, 4, 16]) out += Math.max(0, (Math.floor(d / k) % 4) - (Math.floor(out / k) % 4)) * k; }
     return out;
   }
   // [true walking distance where the ground is loaded (this.ground: map id -> Ground), else the estimate; whether it passes an enemy town; the risk of its roads]

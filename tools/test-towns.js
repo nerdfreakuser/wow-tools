@@ -2,7 +2,9 @@
 const R=__dirname+'/../',v=process.argv[2],N=+process.argv[3]||240,fs=require('fs'),z=require('zlib'),P=require(R+'engine.js'),Ground=require(R+'paths.js');
 const W=new P.World(v,JSON.parse(fs.readFileSync(R+'data/'+v+'.json'))),c={};W.ground={};for(const f of P.LANDS[v]){const q=R+`ground/${f}.bin`;if(fs.existsSync(q))Object.defineProperty(W.ground,f,{get:()=>c[f]??=new Ground(z.gunzipSync(fs.readFileSync(q))).as(v)})}
 let seed=11;const rnd=n=>(seed=(seed*1103515245+12345)%2147483648,Math.floor(seed/2147483648*n));
-const fm=W.pts.slice(0,W.nT).filter(p=>p[1]==='f'),max={era:60,forever:60,tbc:70,wrath:80,mop:90,retail:90}[v];
+const quest=p=>/ - /.test(p[0]);// and the places guards hold without a flight master
+const held=W.places.filter(p=>p.m<2&&(/^Silverwing (Outpost|Grove)$|^Northshire Abbey$|^Warsong Labor Camp$/.test(p.name)||p.name==='Silverwind Refuge'&&W.classic)).map(p=>[p.name,'f',p.m,p.x,p.y,p.name[0]==='W'?'h':'a']);
+const fm=W.pts.slice(0,W.nT).filter(p=>p[1]==='f'&&!quest(p)).concat(held),max={era:60,forever:60,tbc:70,wrath:80,mop:90,retail:90}[v];
 let bad=0,warned=0,routes=0,time=0,worst=0,faster=0,big=0,nr=0;const by={},fx=[];
 const ref=(a,b,o)=>{const t=Date.now(),rs=W.plan(a,b,o);if(rs.length)Ground.refine(W,rs,W.ground,{level:o.level,speed:P.MOUNTS[o.mount][1],pref:o.pref});time+=Date.now()-t;worst=Math.max(worst,Date.now()-t);return rs};
 const nf=r=>r.steps.reduce((n,s)=>n+(s.foes?s.foes.length:0),0);

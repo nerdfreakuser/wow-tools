@@ -87,6 +87,11 @@ class Ground {
     return { pts: p, yards: y, road, swim, run };
   }
   // [{ text, warn, x, y, zone, from, to }] : from and to index path.run
+  // how risky the areas on the way are: 2 when 60 yards or more lie in areas 4 levels above the player (where directions() warns), 3 when 10 above. home: ground that friendly guards hold, which doesn't count
+  risk(path, level, home) {
+    let a = 0, b = 0; path.run.forEach((q, i) => { const L = i && q.a ? q.d - path.run[i - 1].d : 0; if (!L || q.a[2] < level + 4 || home(q)) return; a += L; if (q.a[2] >= level + 10) b += L; });
+    return b >= 60 ? 3 : a >= 60 ? 2 : 0;
+  }
   directions(path, o) {
     const run = path.run, n = run.length; if (n < 2) return [];
     // main bends: keep a point where the path strays far from the straight line
@@ -139,7 +144,7 @@ Ground.refine = (W, routes, g, o) => {
     if (!p || far()) return; // the ground map has a gap here: keep the estimate
     const last = i === r.steps.length - 1 && s.to.kind === 'g', goal = last ? s.to.name : W.label(s.to), near = s.path[s.path.length - 2], to = gap ? W.label(near) : goal, t = Math.max(5, (p.yards - p.swim) / o.speed + p.swim / SWIM + gap * 1.35 / o.speed);
     const says = G.directions(p, { level: o.level, from: W.label(s.from), to, skip: to }); if (gap && !says.length) return; // already at the stop before it: nothing to draw, so keep the estimate
-    r.time += t - s.t; s.t = t; s.y = p.yards + gap * 1.35; s.real = p; p.steps = says; delete s.foes;
+    r.time += t - s.t; s.t = t; s.y = p.yards + gap * 1.35; s.real = p; p.steps = says; delete s.foes; if (W.classic) s.d = Math.max(s.d || 0, G.risk(p, o.level, W.homeOn(f, s.from.side)));
     const hit = guards(r, s, (p.foes || []).map(q => q[0])); for (const [q, at] of p.foes || []) if (hit.includes(q)) { const d = says.find(d => at <= d.to); if (d) { d.foe = `goes close to ${q.name} (${q.who} guards)`; d.warn = [d.warn, d.foe].filter(Boolean).join('; '); } }
     if (gap) p.steps[p.steps.length - 1].text += ` ${goal} is about ${round(gap)} yards further ${COMPASS[(Math.round(Math.atan2(s.to.y - near.y, s.to.x - near.x) / (Math.PI / 4)) + 8) % 8]}.`;
     // Thunder Bluff sits on top of its lifts, which the ground map can't show

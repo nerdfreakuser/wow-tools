@@ -82,7 +82,7 @@ function ways(s, i) {
 }
 // the buttons that take the route into the game
 function ingame(r, ts) {
-  const way = Journey.forTomTom(W, r, ts);
+  const way = Journey.forTomTom(W, r, ts, st.level);
   return `<div class="ingame"><h3>Follow it in the game</h3><div><button type="button" class="gold" id="forwow">Copy for WoW</button>${way ? '<button type="button" class="gold plain" id="fortt">Copy for TomTom</button>' : ''}</div>` +
     `<p>Paste it into our free <a href="addon.html">Route Planner addon</a> and follow the arrow, turn by turn.${way ? ' Or type <code>/ttpaste</code> in TomTom and paste it there.' : ''}</p></div>`;
 }
@@ -176,8 +176,8 @@ document.addEventListener('click', e => {
   if (b.dataset.tab) { sel = +b.dataset.tab; show(); $('tabs').children[sel]?.focus(); }
   if (b.dataset.no) { const x = routes.ts[b.dataset.no]; st.avoid.push({ v: st.v, id: x[2], name: x[3] }); run(); }
   if (b.dataset.un) { st.avoid = st.avoid.filter(x => !(x.v === st.v && x.id === b.dataset.un)); run(); }
-  if (b.id === 'forwow') copy(b, Journey.forAddon(W, routes[sel], routes.ts, { from: routes.a.name, to: routes.b.name, side: st.side }));
-  if (b.id === 'fortt') copy(b, Journey.forTomTom(W, routes[sel], routes.ts));
+  if (b.id === 'forwow') copy(b, Journey.forAddon(W, routes[sel], routes.ts, { from: routes.a.name, to: routes.b.name, side: st.side, level: st.level }));
+  if (b.id === 'fortt') copy(b, Journey.forTomTom(W, routes[sel], routes.ts, st.level));
   if (b.id === 'share') { const q = new URLSearchParams({ v: st.v, side: st.side, level: st.level, mount: st.mount, from: W.ref(routes.a), to: W.ref(routes.b), pref: st.pref }); if (st.cls) q.set('cls', st.cls); if (st.nofp) q.set('nofp', '1'); if (st.tome) q.set('tome', '1'); copy(b, location.href.split('#')[0] + '#' + q); }
   if (b.id === 'steps') copy(b, `${routes.a.name} to ${routes.b.name}, about ${mins(routes[sel].time)}\n` + routes[sel].steps.map((s, i) => `${i + 1}. ${routes.ts[i][0]} (${mins(s.t)})` + (s.real && s.real.steps.length > 1 ? s.real.steps.map(d => `\n   - ${d.text}${d.at ? ` (${d.at})` : ''}`).join('') : '')).join('\n'));
 });

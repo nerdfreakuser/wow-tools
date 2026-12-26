@@ -300,7 +300,8 @@ class World {
     // some dungeons are entered elsewhere by the Horde, or on foot
     const M = MOUNTS[o.mount] || MOUNTS.foot, spot = p => { if (p.h && o.side === 'h') p = { ...p, x: p.h[0], y: p.h[1] }; if (p.foot && !(M[2] && this.canFly(p.m, p.x, p.y, o))) p = { ...p, x: p.foot[0], y: p.foot[1], in: [p.x, p.y] }; return p; }; S = spot(S); G = spot(G);
     if (G.air && !(M[2] && this.canFly(G.m, G.x, G.y, o))) return null; // its door is in the air
-    const n = this.nT, side = o.side, g = this.base(side, o.brave), avoid = o.avoid || new Set();
+    const n = this.nT, side = o.side, g = this.base(side, o.brave), avoid = new Set(o.avoid);
+    for (const id of [...avoid]) { const l = id[0] === 'l' && this.links[id.slice(1)], p = l && this.pts[l[0]]; if (p && this.aboard(p[2], p[3], p[4])) this.links.forEach((q, i) => { const s = this.pts[q[0]]; if (q[1] === l[1] && this.aboard(s[2], s[3], s[4])) avoid.add('l' + i); }); } // the Vindicaar's console is the same one wherever the ship is
     const pts = this.pts, band = o.level <= 20 ? 16 : o.level <= 40 ? 4 : 1, DF = [1, 1.15, 1.6, 4], hop = o.pref === 'simple' ? 150 : 0;
     const extra = [[S.name, 's', S.m, S.x, S.y, 'n', S.z], [G.name, 'g', G.m, G.x, G.y, 'n', G.z]], tele = [];
     const addTele = (p, label, t, id) => { if (id && (avoid.has('t' + id) || id !== 'dala' && !canTele(this.v, id, o.level))) return; extra.push([p[0], 'x', p[1], p[2], p[3], 'n', this.zoneAt(p[1], p[2], p[3])]); tele.push([n + extra.length - 1, label, t, id]); };
@@ -399,8 +400,10 @@ class World {
     // the Vindicaar can be docked over three zones, and is boarded from Dalaran at a fourth spot: aim for whichever is quickest
     if (G.ship) return [[390, 1417], ...SHIP].map(([x, y]) => this.plan(S, { ...G, x, y, z: this.zoneAt(G.m, x, y), ship: 0 }, o)).filter(r => r.length).sort((a, b) => a[0].time - b[0].time)[0] || [];
     let best = this.route(S, G, o); if (!best && !o.brave) { o = { ...o, brave: true }; best = this.route(S, G, o); if (best) best.brave = true; } if (!best) return [];
+    // down from the Vindicaar and straight back up again is never another way
+    const loop = r => { const i = r.steps.findIndex(s => s.k === 'portal' && this.aboard(s.from.m, s.from.x, s.from.y) && s.to.m === 1669); return i >= 0 && r.steps.slice(i + 1).some(s => this.aboard(s.to.m, s.to.x, s.to.y)); };
     const sig = r => r.steps.map(s => s.k + (s.k === 'walk' || s.k === 'fly' ? '' : s.to.i)).join('|'), res = [best], seen = new Set([sig(best)]);
-    const tryIt = (x, label) => { const r = this.route(S, G, { ...o, ...x }); if (r && !seen.has(sig(r)) && r.time < Math.max(best.time * 2.6, best.time + 300)) { seen.add(sig(r)); r.label = label; res.push(r); } };
+    const tryIt = (x, label) => { const r = this.route(S, G, { ...o, ...x }); if (r && !loop(r) && !seen.has(sig(r)) && r.time < Math.max(best.time * 2.6, best.time + 300)) { seen.add(sig(r)); r.label = label; res.push(r); } };
     if (best.steps.some(s => s.k === 'tele')) tryIt({ noTele: true }, 'No teleports');
     if (best.steps.some(s => s.wait)) tryIt({ noShip: true }, 'No boats or zeppelins');
     const major = best.steps.filter(s => s.k !== 'walk' && s.k !== 'fly' && s.k !== 'tele').sort((a, b) => b.t - a.t)[0];

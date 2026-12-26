@@ -5,11 +5,14 @@ W = { n = 0, w = 0, land = 0, facing = 0, timers = {}, chat = {}, time = 0, soun
 
 -- Widgets: only real method names work
 local NOOP, real, Widget, frames = {}, {}, {}, {}
-for name in ([[SetSize SetWidth SetPoint SetAllPoints ClearAllPoints SetFrameStrata SetFrameLevel SetClampedToScreen SetMovable EnableMouse
-  RegisterForDrag StartMoving StopMovingOrSizing SetColorTexture SetTexture SetVertexColor SetAlpha SetFont SetTextColor SetJustifyH
+for name in ([[SetSize SetWidth SetAllPoints ClearAllPoints SetFrameStrata SetFrameLevel SetClampedToScreen SetMovable EnableMouse
+  RegisterForDrag StartMoving StopMovingOrSizing SetColorTexture SetTexture SetAlpha SetFont SetTextColor SetJustifyH
   SetShadowOffset SetWordWrap SetOwner SetSpacing SetScale SetDrawLayer SetMultiLine SetAutoFocus SetMaxLetters SetScrollChild SetFocus]]):gmatch("%S+") do NOOP[name] = true end
 local function new(kind) return setmetatable({ kind = kind, shown = true, scripts = {} }, Widget) end
-function real.CreateTexture() return new("Texture") end
+local textures = {}
+function real.CreateTexture() local t = new("Texture"); textures[#textures + 1] = t; return t end
+function real.SetVertexColor(s, r, g, b) s.color = r .. "," .. g .. "," .. b end
+function real.SetPoint(s, _, _, _, x, y) s.x, s.y = x, y end
 function real.CreateFontString() return new("FontString") end
 function real.Show(s) s.shown = true end
 function real.Hide(s) s.shown = false end
@@ -54,7 +57,7 @@ C_Map = { -- one map per land, 40,000 yards across
 MapCanvasDataProviderMixin = {}
 function CreateFromMixins() return {} end
 local canvas = new("Frame")
-WorldMapFrame = { IsShown = function() return true end, GetMapID = function() return W.map end, GetCanvas = function() return canvas end, GetCanvasScale = function() return 1 end, AddDataProvider = function(s, p) s.provider = p end }
+WorldMapFrame = { IsShown = function() return true end, GetMapID = function() return W.map end, GetCanvas = function() return canvas end, GetCanvasScale = function() return W.scale or 1 end, AddDataProvider = function(s, p) s.provider = p end }
 TomTom = { live = 0 }
 function TomTom:AddWaypoint(m, x, y, o) assert(m and x >= 0 and x <= 1 and y >= 0 and y <= 1 and o.title); self.live = self.live + 1; return {} end
 function TomTom:RemoveWaypoint(u) assert(type(u) == "table"); self.live = self.live - 1 end
@@ -210,6 +213,18 @@ do
     W.n, W.w, W.land = 9, 9, 1; tick(0.2); check("on through the portal", RP.step == 3, RP.step)
     W.w = 3000; tick(0.2); check("flight ends the trip", RP.arrived)
     RP:StartJourney(was); put(onPath(0.6)); for _ = 1, 3 do tick(0.2) end
+end
+-- zoomed far in on a long route: the destination and the end of the line are still drawn
+do
+    local was, land, map = RP.journey, W.land, W.map
+    W.land, W.map, W.scale = 0, 77, 12
+    RP:StartJourney(RP:ReadJourney(sealed("V," .. GAME .. ",a,A,B,5;S,walk,900,Ride to B,;P,0,0,0,9000,0,0,9000,-9000,0;I,3,Go,")))
+    put({ n = 0, w = 0, land = 0 }); tick(0.2); for _, t in ipairs(textures) do t.shown = false end; RP:DrawMap()
+    local marker, finish = false, false
+    for _, t in ipairs(textures) do if t.shown and t.y and t.color == "0.75,0.12,0.06" then marker = t end end
+    for _, t in ipairs(textures) do if marker and t.shown and t.color == "1,0.86,0.4" and math.abs(t.x - marker.x) + math.abs(t.y - marker.y) < 8 then finish = true end end
+    check("destination marker drawn when zoomed in", marker); check("line reaches the end when zoomed in", finish)
+    W.land, W.map, W.scale = land, map, nil; RP:StartJourney(was); put(onPath(0.6)); for _ = 1, 3 do tick(0.2) end
 end
 -- secret values, dungeons, dying facing
 issecretvalue = function(v) return v == W.n end; tick(0.2); check("copes with a hidden position", RP.goal.note ~= nil); issecretvalue = nil

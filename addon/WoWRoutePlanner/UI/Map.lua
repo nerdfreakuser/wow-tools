@@ -50,33 +50,15 @@ function RP:DrawMap()
         local scale = WorldMapFrame:GetCanvasScale()
         if not scale or scale <= 0 then scale = 1 end
         local width = WorldMapFrame:GetCanvas():GetSize()
-        local gap = 9 / scale / width * g.width -- yards between dots, 9 pixels apart on screen
-        for i, step in ipairs(journey.steps) do
-            local past = self.arrived or i < self.step
-            if step.path and step.land == g.land then
-                local k, nextDot = 1, 0
-                local pts = step.path
-                while nextDot <= step.length and k < #pts do
-                    while k < #pts - 1 and pts[k + 1].at < nextDot do k = k + 1 end
-                    local a, b = pts[k], pts[k + 1]
-                    local t = b.at > a.at and math.min(1, (nextDot - a.at) / (b.at - a.at)) or 0
-                    local x, y = toMap(g, a.n + (b.n - a.n) * t, a.w + (b.w - a.w) * t)
-                    local done = past or (i == self.step and nextDot < self.along)
-                    if done then dot(x, y, 5 / scale, 0.55, 0.5, 0.42, 0.8)
-                    else
-                        dot(x, y, 8 / scale, 0.1, 0.03, 0, 0.9, 0)
-                        dot(x, y, 5 / scale, 1, 0.86, 0.4, 1, 1)
-                    end
-                    nextDot = nextDot + gap
-                end
-            elseif step.start and step.start.land == g.land and step.finish.land == g.land then
-                local a, b = step.start, step.finish
-                local n = math.floor(math.sqrt((a.n - b.n) ^ 2 + (a.w - b.w) ^ 2) / gap / 1.6)
-                for k = 1, n - 1 do
-                    local x, y = toMap(g, a.n + (b.n - a.n) * k / n, a.w + (b.w - a.w) * k / n)
-                    dot(x, y, 4 / scale, 0.45, 0.75, 1, past and 0.4 or 0.9)
-                end
-            end
+        -- the markers first: they matter most, and there are only so many dots
+        local last = journey.steps[#journey.steps]
+        local goal = last.path and last.path[#last.path] or last.finish
+        if (last.land or last.finish and last.finish.land) == g.land then
+            local x, y = toMap(g, goal.n, goal.w)
+            dot(x, y, 18 / scale, 1, 0.95, 0.8, 1, 4)
+            dot(x, y, 12 / scale, 0.75, 0.12, 0.06, 1, 5)
+        end
+        for _, step in ipairs(journey.steps) do
             for _, p in ipairs({ step.start or false, step.finish or false }) do
                 if p and p.land == g.land then
                     local x, y = toMap(g, p.n, p.w)
@@ -85,16 +67,46 @@ function RP:DrawMap()
                 end
             end
         end
-        local last = journey.steps[#journey.steps]
-        local goal = last.path and last.path[#last.path] or last.finish
-        if (last.land or last.finish and last.finish.land) == g.land then
-            local x, y = toMap(g, goal.n, goal.w)
-            dot(x, y, 18 / scale, 1, 0.95, 0.8, 1, 4)
-            dot(x, y, 12 / scale, 0.75, 0.12, 0.06, 1, 5)
+        local gap, markers = 9 / scale / width * g.width, used -- yards between dots, 9 pixels apart on screen
+        for _ = 1, 6 do -- zoomed far in on a long route there can be too many: space them wider, so the end isn't lost
+            used = markers
+            self:DrawPath(g, scale, gap)
+            if used < MAX_DOTS then break end
+            gap = gap * 1.4
         end
     end
     for i = used + 1, #dots do dots[i]:Hide() end
     overlay:Show()
+end
+
+function RP:DrawPath(g, scale, gap)
+    for i, step in ipairs(self.journey.steps) do
+        local past = self.arrived or i < self.step
+        if step.path and step.land == g.land then
+            local k, nextDot = 1, 0
+            local pts = step.path
+            while nextDot <= step.length and k < #pts do
+                while k < #pts - 1 and pts[k + 1].at < nextDot do k = k + 1 end
+                local a, b = pts[k], pts[k + 1]
+                local t = b.at > a.at and math.min(1, (nextDot - a.at) / (b.at - a.at)) or 0
+                local x, y = toMap(g, a.n + (b.n - a.n) * t, a.w + (b.w - a.w) * t)
+                local done = past or (i == self.step and nextDot < self.along)
+                if done then dot(x, y, 5 / scale, 0.55, 0.5, 0.42, 0.8)
+                else
+                    dot(x, y, 8 / scale, 0.1, 0.03, 0, 0.9, 0)
+                    dot(x, y, 5 / scale, 1, 0.86, 0.4, 1, 1)
+                end
+                nextDot = nextDot + gap
+            end
+        elseif step.start and step.start.land == g.land and step.finish.land == g.land then
+            local a, b = step.start, step.finish
+            local n = math.floor(math.sqrt((a.n - b.n) ^ 2 + (a.w - b.w) ^ 2) / gap / 1.6)
+            for k = 1, n - 1 do
+                local x, y = toMap(g, a.n + (b.n - a.n) * k / n, a.w + (b.w - a.w) * k / n)
+                dot(x, y, 4 / scale, 0.45, 0.75, 1, past and 0.4 or 0.9)
+            end
+        end
+    end
 end
 
 function RP:InitMap()

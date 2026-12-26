@@ -75,7 +75,7 @@ for (const side of f ? [f] : ['a', 'h']) {
   console.log(`\n=== ${side === 'a' ? 'Alliance' : 'Horde'} ===`);
   if (a.name === b.name && a.m === b.m) { console.log('Already there.'); continue; }
   const rs = W.plan(a, b, { side, level, tome: !!o.tome, mount, cls, pref, dala: !!o.dalaran, noTaxi: !!o.noTaxi, hearth, avoid: new Set(avoid) });
-  if (!rs.length) { console.log(W.why(a, b, side) ? 'No way found. ' + W.why(a, b, side) : !P.MOUNTS[mount][2] && ['tbc', 'wrath', 'mop'].includes(v) && W.route(a, b, { side, level: V.max, mount: 'f280', cls, pref: 'fast', avoid: new Set() }) ? 'No way found without a flying mount' + (o.noTaxi ? ' or a flight path.' : '.') : 'No way found. It may need a quest, a class teleport, or a step that was ruled out.'); continue; }
+  if (!rs.length) { const air = W.needsWings(a, b, { side, level, tome: !!o.tome, mount, avoid: new Set(avoid) }); console.log(W.why(a, b, side) ? 'No way found. ' + W.why(a, b, side) : air ? (air.own ? 'No way found. You need to fly there.' : 'No way found without a flying mount' + (o.noTaxi ? ' or a flight path.' : '.')) + (air.when ? ` ${air.when}.` : '') : 'No way found. It may need a quest, a class teleport, or a step that was ruled out.'); continue; }
   const main = rs[0]; Ground.refine(W, rs, W.ground, { level, speed: P.MOUNTS[mount][1], pref }); if (rs[0] !== main) main.label = 'another way';
   if (!rs[0].steps.length) { console.log('Already there.'); continue; }
   const low = W.grounded(rs[0], { level, mount, tome: !!o.tome }); if (low) console.log('NOTE: ' + low);

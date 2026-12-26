@@ -59,21 +59,34 @@ const NOTE = {
   retail: { "Ny'alotha, the Waking City": 'opens in the Vale of Eternal Blossoms or in Uldum, whichever is under attack that week. This goes to the one in the Vale.', "The Unbinding of Kith'ix": "is entered from the Underbelly, below the back of the Vaults of Atal'Utek. This goes to the way down.", "Altar of Fangs": "is inside the Vaults of Atal'Utek.", 'The Venomous Abyss': "is inside the Vaults of Atal'Utek." }
 };
 for (const v of ['tbc', 'wrath', 'mop', 'retail']) for (const n of ['The Arcatraz', 'The Botanica', 'The Mechanar', 'Tempest Keep (The Eye)']) NOTE[v][n] = 'floats in the void off Netherstorm. You need to fly up to it or be summoned.';
+for (const v of ['mop', 'retail']) for (const n of ['The Vortex Pinnacle', 'Throne of the Four Winds', 'Blackwing Descent', 'The Bastion of Twilight', 'The Stonecore']) NOTE[v][n] = 'has its entrance high up. You need to fly there or be summoned.';
+for (const v of ['wrath', 'mop']) for (const n of ['Halls of Stone', 'Halls of Lightning']) NOTE[v][n] = 'is high up in the Storm Peaks. You need to fly there, or already have the flight path to Ulduar.';
+NOTE.retail['The Tidebound Grotto'] = "has its entrance under water, at the Wreck of Gral's Belly.";
 for (const v of ['mop', 'retail']) NOTE[v]['Throne of Thunder'] = 'is on the Isle of Thunder. This goes to your faction’s portal to the island, outside Shado-Pan Garrison.';
 const ALIAS = {
   sw: 'Stormwind City', stormwind: 'Stormwind City', org: 'Orgrimmar', orgri: 'Orgrimmar', if: 'Ironforge', uc: 'Undercity', tb: 'Thunder Bluff', darn: 'Darnassus', dar: 'Darnassus', exo: 'The Exodar',
   smc: 'Silvermoon City', sm: 'Scarlet Monastery', shat: 'Shattrath City', shatt: 'Shattrath City', dala: 'Dalaran', bb: 'Booty Bay', xr: 'The Crossroads', xroads: 'The Crossroads', crossroads: 'The Crossroads', stv: 'Stranglethorn Vale',
   gadget: 'Gadgetzan', gadg: 'Gadgetzan', theramore: 'Theramore Isle', brd: 'Blackrock Depths', brs: 'Blackrock Spire', lbrs: ['Lower Blackrock Spire', 'Blackrock Spire'], ubrs: ['Upper Blackrock Spire', 'Blackrock Spire'], mc: 'Molten Core', bwl: 'Blackwing Lair', ony: "Onyxia's Lair", zg: "Zul'Gurub",
-  aq20: "Ruins of Ahn'Qiraj", aq40: "Ahn'Qiraj Temple", aq: "Ahn'Qiraj Temple", naxx: 'Naxxramas', dm: 'Deadmines', vc: 'Deadmines', wc: 'Wailing Caverns', sfk: 'Shadowfang Keep', bfd: 'Blackfathom Deeps', stocks: 'Stormwind Stockade', gnomer: 'Gnomeregan',
+  aq20: "Ruins of Ahn'Qiraj", aq40: ["Ahn'Qiraj Temple", "Temple of Ahn'Qiraj"], aq: ["Ahn'Qiraj Temple", "Temple of Ahn'Qiraj"], naxx: 'Naxxramas', dm: 'Deadmines', vc: 'Deadmines', wc: 'Wailing Caverns', sfk: 'Shadowfang Keep', bfd: 'Blackfathom Deeps', stocks: 'Stormwind Stockade', gnomer: 'Gnomeregan',
   rfk: 'Razorfen Kraul', rfd: 'Razorfen Downs', rfc: 'Ragefire Chasm', ulda: 'Uldaman', zf: "Zul'Farrak", mara: 'Maraudon', st: 'Sunken Temple', scholo: 'Scholomance', strat: 'Stratholme', dme: 'Dire Maul',
   epl: 'Eastern Plaguelands', wpl: 'Western Plaguelands', ungoro: "Un'Goro Crater", kara: 'Karazhan', bt: 'Black Temple', ssc: 'Serpentshrine Cavern', za: "Zul'Aman", mgt: "Magisters' Terrace", swp: 'Sunwell Plateau', sunwell: 'Sunwell Plateau',
-  tk: 'Tempest Keep (The Eye)', eye: 'Tempest Keep (The Eye)', bm: 'The Black Morass', ohb: 'Old Hillsbrad Foothills', durnholde: 'Old Hillsbrad Foothills', ramps: 'Hellfire Ramparts', bf: 'The Blood Furnace', shh: 'The Shattered Halls', mag: "Magtheridon's Lair",
+  tk: 'Tempest Keep (The Eye)', eye: 'Tempest Keep (The Eye)', bm: ['The Black Morass', 'Blackrock Mountain'], ohb: 'Old Hillsbrad Foothills', durnholde: 'Old Hillsbrad Foothills', ramps: 'Hellfire Ramparts', bf: 'The Blood Furnace', shh: 'The Shattered Halls', mag: "Magtheridon's Lair",
   togc: 'Trial of the Crusader', toc: 'Trial of the Champion', voa: 'Vault of Archavon', os: 'The Obsidian Sanctum', eoe: 'The Eye of Eternity', uk: 'Utgarde Keep', up: 'Utgarde Pinnacle', dtk: "Drak'Tharon Keep",
   soo: 'Siege of Orgrimmar', tot: 'Throne of Thunder', hof: 'Heart of Fear', toes: 'Terrace of Endless Spring', msv: "Mogu'shan Vaults", msp: "Mogu'shan Palace", spm: 'Shado-Pan Monastery', gss: 'Gate of the Setting Sun', snt: 'Siege of Niuzao Temple', tjs: 'Temple of the Jade Serpent',
+  dmn: 'Dire Maul', dmw: 'Dire Maul', dmt: 'Dire Maul', dmeast: 'Dire Maul', dmnorth: 'Dire Maul', dmwest: 'Dire Maul', dmtribute: 'Dire Maul',
+  sp: 'The Slave Pens', ub: 'The Underbog', sv: ['The Steamvault', 'The Stonevault'], mt: ['Mana-Tombs', "Magisters' Terrace"], ac: 'Auchenai Crypts', sl: 'Shadow Labyrinth', slabs: 'Shadow Labyrinth', shadowlabs: 'Shadow Labyrinth', seth: 'Sethekk Halls', mags: "Magtheridon's Lair", mech: 'The Mechanar', arc: 'The Arcatraz',
+  hos: 'Halls of Stone', hol: 'Halls of Lightning', hor: 'Halls of Reflection', pos: 'Pit of Saron', fos: 'The Forge of Souls', cos: ['The Culling of Stratholme', 'Court of Stars'], occ: 'The Oculus', rs: 'The Ruby Sanctum', wg: 'Wintergrasp', vh: ['Violet Hold', 'The Violet Hold'], gd: 'Gundrak', ok: "Ahn'kahet: The Old Kingdom", an: 'Azjol-Nerub', nex: 'The Nexus', malygos: 'The Eye of Eternity', sarth: 'The Obsidian Sanctum',
+  hoo: 'Halls of Origination', fl: 'Firelands', bot: ['The Botanica', 'The Bastion of Twilight'], bwd: 'Blackwing Descent', ds: 'Dragon Soul', tott: 'Throne of the Tides', tofw: 'Throne of the Four Winds', totfw: 'Throne of the Four Winds', vp: 'The Vortex Pinnacle', gb: 'Grim Batol', brc: 'Blackrock Caverns', lct: "Lost City of the Tol'vir", sc: 'The Stonecore', isleofthunder: 'Throne of Thunder', thunderisle: 'Throne of Thunder',
+  hfc: 'Hellfire Citadel', hoa: 'Halls of Atonement', top: 'Theater of Pain', dfc: 'Darkflame Cleft', mots: 'Mists of Tirna Scithe', nw: 'The Necrotic Wake', soa: 'Spires of Ascension', dos: 'De Other Side', eoa: 'Eye of Azshara', nl: "Neltharion's Lair", sob: 'Siege of Boralus', dht: 'Darkheart Thicket', brh: 'Black Rook Hold', hov: 'Halls of Valor', wm: 'Waycrest Manor', td: 'Tol Dagor', np: 'Nerub-ar Palace', ml: 'The MOTHERLODE!!',
   openingofthedarkportal: 'The Black Morass', escapefromdurnholde: 'Old Hillsbrad Foothills', battleformounthyjal: 'Hyjal Summit', // names from the game files, kept for old links
   icc: 'Icecrown Citadel', hfp: 'Hellfire Peninsula',
-  dorn: 'Dornogal', bora: 'Boralus', valdra: 'Valdrakken', cot: 'Caverns of Time', lhc: "Light's Hope Chapel", brm: 'Blackrock Depths', hyjal: 'Mount Hyjal', chillwind: 'Chillwind Camp'
+  dorn: 'Dornogal', bora: 'Boralus', valdra: 'Valdrakken', cot: ['Caverns of Time', 'City of Threads'], lhc: "Light's Hope Chapel", brm: 'Blackrock Mountain', hyjal: ['Mount Hyjal', 'Hyjal Summit'], mounthyjal: ['Mount Hyjal', 'Hyjal Summit'], mh: 'Hyjal Summit', chillwind: 'Chillwind Camp'
 };
+// nicknames that mean something else in one version
+const ALIAS_IN = { retail: { cos: ['Court of Stars', 'The Culling of Stratholme'], mt: ["Magisters' Terrace", 'Mana-Tombs'], sv: ['The Stonevault', 'The Steamvault'] } };
+// words added to a dungeon's name that don't change where it is: wings, sizes, difficulty
+const EXTRA = new Set('east west north south lib library cath cathedral arm arms armory armoury gy graveyard live living ud undead dead main side service entrance raid dungeon instance heroic hc mythic 10 25 40 10man 25man 40man man'.split(' '));
+const DIGIT = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
 const VERB = { walk: 'Ride', fly: 'Fly', taxi: 'Flight path', boat: 'Boat', zeppelin: 'Zeppelin', airship: 'Airship', portal: 'Portal', tele: 'Teleport', passage: 'Passage', tram: 'Tram', lift: 'Lift' };
 const clean = s => s.replace(/^(\w)/, c => c.toUpperCase()).replace(/ dock$| zeppelin tower$/, '');
 const mins = s => s < 55 ? Math.max(5, Math.round(s / 5) * 5) + ' sec' : Math.round(s / 60) + ' min';
@@ -120,7 +133,7 @@ class World {
     // quest-only flights, such as "Nagrand - PvP - Attack Run", are no use to a traveller
     const quest = p => (v === 'tbc' || v === 'wrath') && p[0].includes(' - '); this.taxi = d.taxi.filter(t => !quest(d.pts[t[0]]) && !quest(d.pts[t[1]]));
     this.places = [];
-    for (let i = d.nT; i < d.pts.length; i++) { const p = d.pts[i]; if (quest(p)) continue; this.places.push({ name: p[0], k: p[1], m: p[2], x: p[3], y: p[4], z: p[6], n: norm(p[0]), ...p[7] }); } // p[7]: in, h and foot, see tools/fix-places.js
+    for (let i = d.nT; i < d.pts.length; i++) { const p = d.pts[i]; if (quest(p)) continue; this.places.push({ name: p[0], k: p[1], m: p[2], x: p[3], y: p[4], z: p[6] < 0 && p[1] !== 'z' ? this.zoneAt(p[2], p[3], p[4]) : p[6], n: norm(p[0]), ...p[7] }); } // p[7]: in, h and foot, see tools/fix-places.js
     // map notes about vendors: "Halfhill Cooking" is just Halfhill, and quartermasters stand in towns that are listed anyway
     const job = / (Archaeology|Blacksmith|Cooking|Fishing|Mining|Tailoring|Flight Trainer|\S+ Quartermaster)$/, known = new Set(this.places.map(p => p.name));
     this.places = this.places.filter(p => { if (p.name.startsWith('Steward of the Day')) return false; if (p.k !== 't' || !job.test(p.name)) return true; if (/Quartermaster$/.test(p.name)) return false; const n = p.name.replace(job, ''); if (known.has(n)) return false; known.add(n); p.name = n; p.n = norm(n); return true; });
@@ -162,9 +175,18 @@ class World {
     if (this.v === 'tbc') return false; if (this.v === 'wrath') return m === 571;
     return ![1064, 1669, 2706, 2916].includes(m) && r !== '2222maw' && r !== '2222oribos';
   }
+  // when flying starts on world map m, if this character is below that level
+  wings(m, o) { const w = WINGS[this.v]?.[m]; return w && o.level < w[o.tome ? 1 : 0] ? `Flying in ${w[2]} starts at level ${w[0]}${w[1] < w[0] ? `, or ${w[1]} with the account-wide tome` : ''}` : ''; }
+  // for a trip with no route: is flying what's missing? { own: has a flying mount already, when: the level it starts at }
+  needsWings(a, b, o) {
+    if (this.v === 'era' || this.v === 'forever') return null;
+    const own = !!MOUNTS[o.mount]?.[2], x = { side: o.side, level: VERSIONS[this.v].max, mount: this.v === 'retail' ? 'sky' : 'f280', pref: 'fast', avoid: o.avoid }, r = this.route(a, b, x) || this.route(a, b, { ...x, brave: true });
+    const air = r?.steps.filter(s => s.k === 'fly') || [], when = air.map(s => this.wings(s.to.m, o)).find(Boolean) || '';
+    return air.length && (!own || when) ? { own, when } : null;
+  }
   // why a flying mount stays on the ground on this route
   grounded(r, o) {
-    if (!MOUNTS[o.mount]?.[2]) return ''; for (const s of r?.steps || []) { const w = s.k === 'walk' && s.y > 150 && WINGS[this.v]?.[s.to.m]; if (w && o.level < w[o.tome ? 1 : 0]) return `Flying in ${w[2]} starts at level ${w[0]}${w[1] < w[0] ? `, or ${w[1]} with the account-wide tome` : ''}, so this route rides there.`; }
+    if (!MOUNTS[o.mount]?.[2]) return ''; for (const s of r?.steps || []) { const w = s.k === 'walk' && s.y > 150 && this.wings(s.to.m, o); if (w) return `${w}, so this route rides there.`; }
     return '';
   }
   zoneName(m, x, y, z) { if (z >= 0 && this.zones[z]) return this.zones[z][0]; return this.maps[m]; }
@@ -179,22 +201,23 @@ class World {
   }
   where(p) { const z = this.zones[p.z], c = this.continent(p); return z && z[0] !== p.name && z[0] !== c ? z[0] + ', ' + c : c; }
   // the place a nickname stands for, or undefined
-  alias(n) { const key = norm(n).replace(/ /g, ''), l = [Object.hasOwn(ALIAS, key) ? ALIAS[key] : []].flat().map(norm), has = (a, f) => this.places.some(p => f(p.n, a)); return l.find(a => has(a, (t, a) => t === a)) || l.find(a => has(a, (t, a) => t.startsWith(a))) || l.find(a => has(a, (t, a) => (' ' + t + ' ').includes(' ' + a + ' '))); }
+  aliases(n) { const key = norm(n).replace(/ /g, ''), own = ALIAS_IN[this.v] || {}; return [Object.hasOwn(own, key) ? own[key] : Object.hasOwn(ALIAS, key) ? ALIAS[key] : []].flat().map(norm); }
+  alias(n) { const l = this.aliases(n), has = (a, f) => this.places.some(p => f(p.n, a)); return l.find(a => has(a, (t, a) => t === a)) || l.find(a => has(a, (t, a) => t.startsWith(a))) || l.find(a => has(a, (t, a) => (' ' + t + ' ').includes(' ' + a + ' '))); }
   // the player named this place outright, so near misses are only noise
-  exact(q, p) { const n = norm(q), a = this.alias(q); return n === p.n || !!a && (p.n === a || p.n.startsWith(a)); }
+  exact(q, p) { const n = norm(q), a = this.alias(q); if (a && n !== p.n && this.aliases(q).filter(x => this.places.some(y => y.n === x)).length > 1) return false; return n === p.n || !!a && (p.n === a || p.n.startsWith(a)); }
   // words that find this very place again: names can repeat, as Dalaran does
   ref(p) {
     if (!p || p.k === 'x') return p?.name; const same = q => q && (q === p || q.name === p.name && q.m === p.m && Math.hypot(q.x - p.x, q.y - p.y) < 60), z = this.zones[p.z]?.[0];
     for (const t of [p.name, z && `${p.name} ${z}`, `${p.name} ${this.continent(p)}`]) if (t && same(this.search(t)[0])) return t;
     const at = z && this.coords(p.m, p.x, p.y, p.z); return at ? `${z} ${at}` : p.name;
   }
-  note(p) { const t = p?.k === 'd' && NOTE[this.v][p.name]; return t ? `${p.name} ${t}` : ''; }
+  note(p) { const t = p?.k === 'd' && Object.hasOwn(NOTE[this.v], p.name) && NOTE[this.v][p.name]; return t ? `${p.name} ${t}` : ''; }
   // why there is no route, where the reason is known
   why(a, b, side) {
     for (const p of [b, a]) { const own = { 2735: 'a', 2736: 'h' }[p?.m]; if (own && own !== side) return `${this.maps[p.m]} is ${own === 'a' ? 'an Alliance' : 'a Horde'} housing area, so ${side === 'a' ? 'Alliance' : 'Horde'} players can't travel there.`; }
     return '';
   }
-  search(q, lim = 8) {
+  search(q, lim = 8, again) {
     q = q.trim(); if (!q) return [];
     const cm = q.match(/^(.+?)[\s,(]+(\d{1,2}(?:\.\d+)?)[\s,/]+(\d{1,2}(?:\.\d+)?)\)?$/);
     if (cm) {
@@ -203,21 +226,27 @@ class World {
       if (r.length) return r;
     }
     const n = norm(q); if (!n) return [];
-    const an = this.alias(n), KB = { c: 9, z: 5, d: 4, t: 3 }, out = [];
+    const an = this.alias(n), more = this.aliases(n), KB = { c: 9, z: 5, d: 4, t: 3 }, out = [];
     for (const p of this.places) {
       let s = 0; const t = p.n;
       if (an && (t === an || t.startsWith(an) || (' ' + t + ' ').includes(' ' + an + ' '))) s = 120;
+      else if (more.includes(t)) s = 115; // the nickname's other meaning
       else if (t === n) s = 110;
       else if (t.startsWith(n)) s = 80 - (t.length - n.length) * .3;
       else if (n.length > 1 && (' ' + t).includes(' ' + n)) s = 62 - (t.length - n.length) * .3;
       else if (n.startsWith(t + ' ') && n.slice(t.length + 1).split(' ').every(a => (' ' + norm(this.where(p))).includes(' ' + a))) s = 61; // "dalaran broken isles"
-      else if (n.length > 2 && t.replace(/ /g, '').includes(n.replace(/ /g, ''))) s = 46;
+      else if (n.replace(/ /g, '').length > 3 && t.replace(/ /g, '').includes(n.replace(/ /g, ''))) s = 46;
       else if (n.length > 3) {
         const e = typo(n, t);
         if (e < 9) s = 40 - e * 5;
         else { const w = n.split(' '), z = norm(this.where(p)); if (w.length > 1 && w.every(a => (' ' + t + ' ' + z).includes(' ' + a))) s = 38; }
       }
       if (s) out.push([s + KB[p.k] + (this.v === 'retail' && p.m === 0 && p.x > 4600 ? 2 : 0), p]);
+    }
+    if (!out.length && !again) { // "sm cath", "naxx 25", "valley of 4 winds"
+      const w = n.split(' '), base = w.filter(x => !EXTRA.has(x)); let l = [];
+      if (base.length && base.length < w.length) l = this.search(base.join(' '), lim, true).filter(p => p.k === 'd');
+      return l.length || !/(^| )\d( |$)/.test(n) ? l : this.search(w.map(x => /^\d$/.test(x) ? DIGIT[x] : x).join(' '), lim, true);
     }
     if (/^\S+ \S/.test(n)) for (const o of out) if (norm(this.where(o[1])).includes(n.split(' ').pop())) o[0] += 2;
     return out.sort((a, b) => b[0] - a[0] || a[1].name.length - b[1].name.length).slice(0, lim).map(o => o[1]);
@@ -259,6 +288,7 @@ class World {
   route(S, G, o) {
     // some dungeons are entered elsewhere by the Horde, or on foot
     const M = MOUNTS[o.mount] || MOUNTS.foot, spot = p => { if (p.h && o.side === 'h') p = { ...p, x: p.h[0], y: p.h[1] }; if (p.foot && !(M[2] && this.canFly(p.m, p.x, p.y, o))) p = { ...p, x: p.foot[0], y: p.foot[1], in: [p.x, p.y] }; return p; }; S = spot(S); G = spot(G);
+    if (G.air && !(M[2] && this.canFly(G.m, G.x, G.y, o))) return null; // its door is in the air
     const n = this.nT, side = o.side, g = this.base(side, o.brave), avoid = o.avoid || new Set();
     const pts = this.pts, band = o.level <= 20 ? 16 : o.level <= 40 ? 4 : 1, DF = [1, 1.15, 1.6, 4], hop = o.pref === 'simple' ? 150 : 0;
     const extra = [[S.name, 's', S.m, S.x, S.y, 'n', S.z], [G.name, 'g', G.m, G.x, G.y, 'n', G.z]], tele = [];
@@ -338,12 +368,12 @@ class World {
   hostile(p, side) { return !!(p && p.k === 'c' && (side === 'a' ? /Orgrimmar|Undercity|Thunder Bluff|Silvermoon|Two Moons|Dazar|Warspear/ : /Stormwind|Ironforge|Darnassus|Exodar|Seven Stars|Boralus|Stormshield|Bel'ameth/).test(p.name) && !(this.v === 'retail' && p.m === 0 && /Silvermoon/.test(p.name))); }
   describe(s, next, last, mount) {
     // [what to do, detail, id to pass in `avoid`, short name]
-    const to = this.label(s.to), at = this.coords(s.to.m, s.to.x, s.to.y, s.to.z), zn = this.zoneName(s.to.m, s.to.x, s.to.y, s.to.z), spot = at ? `${zn} ${at}` : zn, V = s.k === 'walk' ? (MOUNTS[mount][1] > 7 ? 'Ride' : 'Run') : VERB[s.k];
+    const tz = s.to.z >= 0 ? s.to.z : this.zoneAt(s.to.m, s.to.x, s.to.y), to = this.label(s.to), at = this.coords(s.to.m, s.to.x, s.to.y, tz), zn = this.zoneName(s.to.m, s.to.x, s.to.y, tz), spot = at ? `${zn} ${at}` : zn, V = s.k === 'walk' ? (MOUNTS[mount][1] > 7 ? 'Ride' : 'Run') : VERB[s.k];
     if (s.k === 'taxi') return [`Take the flight path to ${to}`, `Flight master in ${this.label(s.from)}` + (s.via.length ? `. Passes ${s.via.map(v => this.label(v)).join(', ')}` : ''), 'f' + s.to.i, 'Flight: ' + to];
     if (s.k === 'walk' || s.k === 'fly') {
       const nx = next && { taxi: 'the flight master', boat: 'the dock', zeppelin: 'the zeppelin tower', airship: 'the airship', portal: 'the portal', passage: 'the passage', tram: 'the Deeprun Tram', lift: 'the lift' }[next.k];
       const via = [...new Set(s.via.filter(v => !s.real || s.real.pts.some((p, i, a) => { const q = a[i + 1] || p, X = q[0] - p[0], Y = q[1] - p[1], L = X * X + Y * Y, t = L ? Math.max(0, Math.min(1, ((v.x - p[0]) * X + (v.y - p[1]) * Y) / L)) : 0; return Math.hypot(v.x - p[0] - t * X, v.y - p[1] - t * Y) < 160; })).map(v => this.label(v)))].filter(n => ![to, this.label(s.from)].some(o => bare(o) === bare(n))).slice(0, 4);
-      return [last && s.to.kind === 'g' ? `${V} to ${s.to.name}` : nx ? `${V} to ${nx} ${s.to.kind === 'x' ? '' : 'in ' + this.nameOf(s.to.i, s.to.kind === 'l', s.to.side)}`.trim() : `${V} to ${to}`, `${spot} on the map` + (via.length ? `, by way of ${via.join(', ')}` : '') + (last && s.to.in ? `. That is the way in; the dungeon’s portal is about ${Math.max(10, Math.round(Math.hypot(s.to.in[0] - s.to.x, s.to.in[1] - s.to.y) / 10) * 10)} yards further inside` : ''), null];
+      return [last && s.to.kind === 'g' ? `${V} to ${s.to.name}` : nx ? `${V} to ${nx} ${s.to.kind === 'x' ? '' : 'in ' + this.nameOf(s.to.i, s.to.kind === 'l', s.to.side)}`.trim() : `${V} to ${to}`, (at ? `${spot} on the map` : spot) + (via.length ? `, by way of ${via.join(', ')}` : '') + (last && s.to.in ? `. That is the way in; the dungeon’s portal is about ${Math.max(10, Math.round(Math.hypot(s.to.in[0] - s.to.x, s.to.in[1] - s.to.y) / 10) * 10)} yards further inside` : ''), null];
     }
     if (s.k === 'tele') return [`Use ${s.label === 'Mage teleport' ? 'Teleport: ' + s.to.name : s.label}`, `Takes you to ${s.to.name}`, s.tid ? 't' + s.tid : null, s.label === 'Mage teleport' ? 'Teleport: ' + s.to.name : s.label];
     const dest = s.bn && !/dock|within|travel to|^enter|^exit|^leave|captain|tunnel to|traverse|teleport to|sanctum|earthshrine/i.test(s.bn) ? clean(s.bn) : this.nameOf(s.to.i, true, s.to.side);

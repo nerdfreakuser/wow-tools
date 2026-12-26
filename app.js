@@ -26,7 +26,7 @@ function load() {
   if (!mountsFor(st.v, st.level).includes(st.mount)) st.mount = defaultMount(st.v, st.level);
 }
 async function world(v) {
-  if (!worlds[v]) worlds[v] = fetch(`data/${v}.json?v=3`).then(r => { if (!r.ok) throw Error(r.status); return r.json(); }).then(d => new World(v, d)).catch(e => { delete worlds[v]; throw e; });
+  if (!worlds[v]) worlds[v] = fetch(`data/${v}.json?v=4`).then(r => { if (!r.ok) throw Error(r.status); return r.json(); }).then(d => new World(v, d)).catch(e => { delete worlds[v]; throw e; });
   return worlds[v];
 }
 const unzip = async r => new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
@@ -90,7 +90,7 @@ function show() {
   const { a, b } = routes, r = routes[sel];
   $('tabs').innerHTML = routes.length > 1 ? routes.map((q, i) => `<button type="button" data-tab="${i}" aria-pressed="${i === sel}"><b>${mins(q.time)}</b>${i ? q.label : { fast: 'Fastest', simple: 'Fewest changes', safe: 'Safest roads' }[st.pref]}</button>`).join('') : '';
   if (a.name === b.name && a.m === b.m || r && !r.steps.length) { $('log').innerHTML = `<h2 class="sum">You’re already there</h2><p>${esc(b.name)} is where you’re standing.</p>`; drawMaps(null, a, b); return; }
-  if (!r) { $('log').innerHTML = `<h2 class="sum">No way through</h2><p>${st.avoid.some(x => x.v === st.v) ? 'Nothing reaches ' + esc(b.name) + ' without the steps you ruled out. Remove one above to try again.' : W.why(a, b, st.side) ? esc(W.why(a, b, st.side)) : `${esc(b.name)} can’t be reached from ${esc(a.name)} with the travel this planner knows about. ${needsFlying(a, b) ? st.nofp ? 'You need a flying mount or a flight path for it.' : 'You can only get there with a flying mount.' : 'It may need a quest or a mage.'}`}</p>`; drawMaps(null, a, b); return; }
+  if (!r) { $('log').innerHTML = `<h2 class="sum">No way through</h2><p>${st.avoid.some(x => x.v === st.v) ? 'Nothing reaches ' + esc(b.name) + ' without the steps you ruled out. Remove one above to try again.' : W.why(a, b, st.side) ? esc(W.why(a, b, st.side)) : `${esc(b.name)} can’t be reached from ${esc(a.name)} with the travel this planner knows about. ${needsFlying(a, b) || 'It may need a quest or a mage.'}`}</p>`; drawMaps(null, a, b); return; }
   const ts = r.steps.map((s, i) => W.describe(s, r.steps[i + 1], i === r.steps.length - 1, st.mount));
   const wait = r.steps.reduce((t, s) => t + (s.wait || 0), 0);
   $('log').innerHTML = `<h2 class="sum">${esc(a.name)} to ${esc(b.name)}</h2><p class="sub">About ${mins(r.time)}${wait > 45 ? `, including ${mins(wait)} of average waiting` : ''}</p>` + (W.note(b) ? `<p class="warn">${esc(W.note(b))}</p>` : '') + (W.grounded(r, st) ? `<p class="warn">${esc(W.grounded(r, st))}</p>` : '') +
@@ -101,7 +101,7 @@ function show() {
   routes.ts = ts; drawMaps(r, a, b);
 }
 // Maps: land is painted from the known places of each continent, so it works for every version.
-const needsFlying = (a, b) => !(MOUNTS[st.mount] || MOUNTS.foot)[2] && ['tbc', 'wrath', 'mop'].includes(st.v) && !!W.route(a, b, { side: st.side, level: VERSIONS[st.v].max, mount: 'f280', cls: st.cls, pref: 'fast', avoid: new Set() });
+const needsFlying = (a, b) => { const x = W.needsWings(a, b, { side: st.side, level: st.level, tome: !!st.tome, mount: st.mount, avoid: new Set(st.avoid.filter(q => q.v === st.v).map(q => q.id)) }); return x && (x.own ? 'You need to fly there.' : st.nofp ? 'You need a flying mount or a flight path for it.' : 'You can only get there with a flying mount.') + (x.when ? ` ${x.when}.` : ''); };
 function drawMaps(r, a, b) {
   const segs = {}, order = [], add = (m, k) => { if (!segs[k]) { segs[k] = { m, pts: [], lines: [], k }; order.push(k); } return segs[k]; };
   const key = p => W.sheet(p.m, p.x, p.y);

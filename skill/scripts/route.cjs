@@ -51,25 +51,27 @@ const pref = o.prefer || 'fast'; if (!['fast', 'simple', 'safe'].includes(pref))
 if (pref === 'safe' && !V.classic) stop(`--prefer safe only works for ${Object.values(P.VERSIONS).filter(x => x.classic).map(x => x.name).join(', ')}.`);
 const cls = (o.class || '').toLowerCase().replace(/^death ?knight$/, 'dk');
 if (cls && !['mage', 'druid', 'dk', 'shaman', 'monk', 'warrior', 'paladin', 'hunter', 'rogue', 'priest', 'warlock', 'demonhunter', 'evoker'].includes(cls.replace(/ /g, ''))) stop(`Unknown class "${o.class}".`);
-const f = (o.faction || '').toLowerCase()[0]; if (f && f !== 'a' && f !== 'h') stop('--faction is alliance or horde.');
+const f = o.faction == null ? null : { a: 'a', ally: 'a', alliance: 'a', h: 'h', horde: 'h' }[o.faction.toLowerCase()]; if (f === undefined) stop('--faction is alliance or horde.');
 const code = (o.code || '').toLowerCase(); if (code && !['addon', 'tomtom'].includes(code)) stop('--code is addon or tomtom.');
 if (code === 'addon' && v !== 'forever') stop(`The Route Planner addon only works in WoW Forever. For ${V.name}, use --code tomtom.`);
 if (code && !f) stop('--code needs --faction, because the two sides get different routes.');
 if (o.save && !code) stop('--save goes with --code.');
 const find = q => {
   const r = W.search(q), p = r[0]; if (!p) stop(`Nothing in ${V.name} matches "${q}". Try the zone, or another version.`);
-  const rest = r.slice(1, 4).filter(x => x.name !== p.name || x.m !== p.m);
+  const rest = r.slice(1, W.exact(q, p) ? 8 : 4).filter(x => W.exact(q, p) ? x.name === p.name && (x.m !== p.m || Math.hypot(x.x - p.x, x.y - p.y) > 900) : x.name !== p.name || x.m !== p.m);
   console.log(`"${q}" read as: ${show(p)}` + (rest.length ? `\n    also matching: ${rest.map(show).join('; ')}` : '')); return p;
 };
 const a = find(pos[0]), b = find(pos[1]), hearth = o.hearth ? find(o.hearth) : null, avoid = (o.without || '').split(',').map(s => s.trim()).filter(Boolean);
-const bad = avoid.filter(x => !/^[fl]\d+$/.test(x)); if (bad.length) stop(`--without takes ids like f12 or l3, not "${bad[0]}".`);
+const bad = avoid.filter(x => !/^([fl]\d+|t[a-z]+\d?)$/.test(x)); if (bad.length) stop(`--without takes ids like f12, l3 or tsw, not "${bad[0]}".`);
+const none = avoid.filter(x => !W.known(x)); if (none.length) stop(`${V.name} has no step with the id "${none[0]}". Copy it from the [brackets] in an earlier answer.`);
 console.log(`${V.name}, level ${level}, ${P.MOUNTS[mount][0]}${cls ? ', ' + cls : ''}`);
+if (W.note(b)) console.log('NOTE: ' + W.note(b));
 
 for (const side of f ? [f] : ['a', 'h']) {
   console.log(`\n=== ${side === 'a' ? 'Alliance' : 'Horde'} ===`);
   if (a.name === b.name && a.m === b.m) { console.log('Already there.'); continue; }
   const rs = W.plan(a, b, { side, level, mount, cls, pref, dala: !!o.dalaran, noTaxi: !!o.noTaxi, hearth, avoid: new Set(avoid) });
-  if (!rs.length) { console.log(!P.MOUNTS[mount][2] && ['tbc', 'wrath', 'mop'].includes(v) && W.route(a, b, { side, level: 80, mount: 'f280', cls, pref: 'fast', avoid: new Set() }) ? 'No way found without a flying mount' + (o.noTaxi ? ' or a flight path.' : '.') : 'No way found. It may need a quest, a class teleport, or a step that was ruled out.'); continue; }
+  if (!rs.length) { console.log(W.why(a, b, side) ? 'No way found. ' + W.why(a, b, side) : !P.MOUNTS[mount][2] && ['tbc', 'wrath', 'mop'].includes(v) && W.route(a, b, { side, level: 80, mount: 'f280', cls, pref: 'fast', avoid: new Set() }) ? 'No way found without a flying mount' + (o.noTaxi ? ' or a flight path.' : '.') : 'No way found. It may need a quest, a class teleport, or a step that was ruled out.'); continue; }
   const main = rs[0]; Ground.refine(W, rs, W.ground, { level, speed: P.MOUNTS[mount][1], pref }); if (rs[0] !== main) main.label = 'another way';
   if (!rs[0].steps.length) { console.log('Already there.'); continue; }
   rs.forEach((r, i) => {
@@ -92,6 +94,6 @@ for (const side of f ? [f] : ['a', 'h']) {
     }
   }
   // The part after # stays in the browser; it is not sent to the site.
-  const q = new URLSearchParams({ v, side, level, mount, from: a.name, to: b.name, pref }); if (cls) q.set('cls', cls); if (o.noTaxi) q.set('nofp', '1');
+  const q = new URLSearchParams({ v, side, level, mount, from: W.ref(a), to: W.ref(b), pref }); if (cls) q.set('cls', cls); if (o.noTaxi) q.set('nofp', '1');
   console.log(`\nMap: https://nerdfreakuser.github.io/wow-tools/#${q}` + (hearth || avoid.length || o.dalaran ? '\n  (the link leaves out the hearthstones and ruled-out steps, so it may show a different route)' : ''));
 }

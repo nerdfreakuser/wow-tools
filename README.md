@@ -20,6 +20,8 @@ A small static site: a route planner for every version of World of Warcraft, and
 - `data/*.json`: travel network for each version, made by `tools/build.js`
 - `herbs.html`: made by `tools/make-herbs.js` from the original guide
 - `tools/measure.js`: run after `tools/build.js`; swaps guessed walking distances for measured ones
+- `tools/fix-places.js`: run last; gives places the zone the ground says they are in, and corrects dungeons and raids. New dungeons go in its list
+- `tools/test-places.js [version]`: names, zones, nicknames, shared links and teleport levels
 - `tools/test.js [version]`: route checks. `tools/test-paths.js [version]`: every walking link has a real path
 
 ## Rebuild the terrain
@@ -35,7 +37,7 @@ Needs Python with numpy, scipy, numba and Pillow. In a working folder put a fold
 1. `extract.py <land>`, `solve.py <land>`: works out where you can stand and walk
 2. `node short.js <ground folder>/ 1 w` lists links that look too short or are cut; `carve.py <land>` traces the cut ones in 3D (only the old continents needed it)
 3. `pack.py <land>` writes `ground/`, `render.py <land>` writes `maps/`, then `render.py index` lists them
-4. `tools/measure.js` and the tests
+4. `tools/measure.js`, `tools/fix-places.js` and the tests
 
 `LANDS` in `engine.js` says which lands each version uses.
 

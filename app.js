@@ -15,7 +15,8 @@ const T = { // colour, icon
   portal: ['#6a3fa0', PORT], tele: ['#2c7a5b', PORT], passage: ['#55606b', PORT], tram: ['#55606b', S('<rect x="5" y="4" width="14" height="13" rx="2"/><path d="M5 11h14M8 21l2-4m6 4-2-4"/>')], lift: ['#55606b', LIFT]
 };
 
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
+const words = k => pick[k] && pick[k].w === W && pick[k].name === st[k] ? W.ref(pick[k].p) : st[k]; // a name on its own can mean two places
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ ...st, from: words('from'), to: words('to'), hearth: words('hearth') })); } catch {} };
 function load() {
   try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch {}
   const q = new URLSearchParams(location.hash.slice(1));
@@ -25,7 +26,7 @@ function load() {
   if (!mountsFor(st.v, st.level).includes(st.mount)) st.mount = defaultMount(st.v, st.level);
 }
 async function world(v) {
-  if (!worlds[v]) worlds[v] = fetch(`data/${v}.json`).then(r => { if (!r.ok) throw Error(r.status); return r.json(); }).then(d => new World(v, d)).catch(e => { delete worlds[v]; throw e; });
+  if (!worlds[v]) worlds[v] = fetch(`data/${v}.json?v=2`).then(r => { if (!r.ok) throw Error(r.status); return r.json(); }).then(d => new World(v, d)).catch(e => { delete worlds[v]; throw e; });
   return worlds[v];
 }
 const unzip = async r => new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
@@ -88,10 +89,10 @@ function show() {
   const { a, b } = routes, r = routes[sel];
   $('tabs').innerHTML = routes.length > 1 ? routes.map((q, i) => `<button type="button" data-tab="${i}" aria-pressed="${i === sel}"><b>${mins(q.time)}</b>${i ? q.label : { fast: 'Fastest', simple: 'Fewest changes', safe: 'Safest roads' }[st.pref]}</button>`).join('') : '';
   if (a.name === b.name && a.m === b.m || r && !r.steps.length) { $('log').innerHTML = `<h2 class="sum">You’re already there</h2><p>${esc(b.name)} is where you’re standing.</p>`; drawMaps(null, a, b); return; }
-  if (!r) { $('log').innerHTML = `<h2 class="sum">No way through</h2><p>${st.avoid.some(x => x.v === st.v) ? 'Nothing reaches ' + esc(b.name) + ' without the steps you ruled out. Remove one above to try again.' : `${esc(b.name)} can’t be reached from ${esc(a.name)} with the travel this planner knows about. ${needsFlying(a, b) ? st.nofp ? 'You need a flying mount or a flight path for it.' : 'You can only get there with a flying mount.' : 'It may need a quest or a mage.'}`}</p>`; drawMaps(null, a, b); return; }
+  if (!r) { $('log').innerHTML = `<h2 class="sum">No way through</h2><p>${st.avoid.some(x => x.v === st.v) ? 'Nothing reaches ' + esc(b.name) + ' without the steps you ruled out. Remove one above to try again.' : W.why(a, b, st.side) ? esc(W.why(a, b, st.side)) : `${esc(b.name)} can’t be reached from ${esc(a.name)} with the travel this planner knows about. ${needsFlying(a, b) ? st.nofp ? 'You need a flying mount or a flight path for it.' : 'You can only get there with a flying mount.' : 'It may need a quest or a mage.'}`}</p>`; drawMaps(null, a, b); return; }
   const ts = r.steps.map((s, i) => W.describe(s, r.steps[i + 1], i === r.steps.length - 1, st.mount));
   const wait = r.steps.reduce((t, s) => t + (s.wait || 0), 0);
-  $('log').innerHTML = `<h2 class="sum">${esc(a.name)} to ${esc(b.name)}</h2><p class="sub">About ${mins(r.time)}${wait > 45 ? `, including ${mins(wait)} of average waiting` : ''}</p>` +
+  $('log').innerHTML = `<h2 class="sum">${esc(a.name)} to ${esc(b.name)}</h2><p class="sub">About ${mins(r.time)}${wait > 45 ? `, including ${mins(wait)} of average waiting` : ''}</p>` + (W.note(b) ? `<p class="warn">${esc(W.note(b))}</p>` : '') +
     (r.brave || W.hostile(b, st.side) ? `<p class="warn">Enemy territory. Guards will attack you${r.brave ? ', and there is no friendly way in' : ''}.</p>` : '') +
     `<div class="bar" aria-hidden="true">${r.steps.map(s => `<i style="flex:${Math.max(1, s.t)};background:${T[s.k][0]}"></i>`).join('')}</div>` + ingame(r, ts) + '<ol>' +
     r.steps.map((s, i) => `<li class="step"><span class="ico" style="background:${T[s.k][0]}">${T[s.k][1]}</span><div><h3>${esc(ts[i][0])}</h3>${ts[i][1] ? `<p>${esc(ts[i][1])}</p>` : ''}${ways(s, i)}${s.d >= 2 ? `<p class="warn">${s.d === 3 ? 'Very dangerous' : 'Risky'} road at level ${st.level}</p>` : ''}${s.wait ? `<p>About ${mins(s.wait)} wait, ${mins(s.t - s.wait)} ride</p>` : ''}${ts[i][2] ? `<button type="button" data-no="${i}">I don’t have this</button>` : ''}</div><time>${mins(s.t)}</time></li>`).join('') +
@@ -175,7 +176,7 @@ document.addEventListener('click', e => {
   if (b.dataset.un) { st.avoid = st.avoid.filter(x => !(x.v === st.v && x.id === b.dataset.un)); run(); }
   if (b.id === 'forwow') copy(b, Journey.forAddon(W, routes[sel], routes.ts, { from: routes.a.name, to: routes.b.name, side: st.side }));
   if (b.id === 'fortt') copy(b, Journey.forTomTom(W, routes[sel], routes.ts));
-  if (b.id === 'share') { const q = new URLSearchParams({ v: st.v, side: st.side, level: st.level, mount: st.mount, from: st.from, to: st.to, pref: st.pref }); if (st.cls) q.set('cls', st.cls); if (st.nofp) q.set('nofp', '1'); copy(b, location.href.split('#')[0] + '#' + q); }
+  if (b.id === 'share') { const q = new URLSearchParams({ v: st.v, side: st.side, level: st.level, mount: st.mount, from: W.ref(routes.a), to: W.ref(routes.b), pref: st.pref }); if (st.cls) q.set('cls', st.cls); if (st.nofp) q.set('nofp', '1'); copy(b, location.href.split('#')[0] + '#' + q); }
   if (b.id === 'steps') copy(b, `${routes.a.name} to ${routes.b.name}, about ${mins(routes[sel].time)}\n` + routes[sel].steps.map((s, i) => `${i + 1}. ${routes.ts[i][0]} (${mins(s.t)})` + (s.real && s.real.steps.length > 1 ? s.real.steps.map(d => `\n   - ${d.text}${d.at ? ` (${d.at})` : ''}`).join('') : '')).join('\n'));
 });
 addEventListener('hashchange', () => { if (location.hash.length > 3) { pick.from = pick.to = pick.hearth = null; load(); run(); } });

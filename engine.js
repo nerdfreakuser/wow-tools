@@ -42,10 +42,23 @@ const MAGE = {
   mop: { a: 'sw if da ex th sh dn tba va', h: 'og2 uc tb sm st sh dn tbh vh' },
   retail: { a: 'sw if da2 ex th sh dn tba va ss db bo or vk dg', h: 'og2 uc2 tb sm st sh dn tbh vh ws db dz or vk dg' }
 };
+// The level each teleport is learned at, from the game's SpellLevels table; two numbers = other spells, that one
+const TELE = { forever: [20, { da: 30, tb: 30, moon: 10 }], era: [20, { da: 30, tb: 30, moon: 10 }], tbc: [20, { da: 30, tb: 30, th: 35, st: 35, sh: 60, moon: 10 }],
+  wrath: [20, { da: 30, tb: 30, th: 35, st: 35, sh: 60, dn: 71, moon: 10, dk: 55 }], mop: [17, { st: 52, sh: 62, dn: 71, tba: 85, tbh: 85, va: 90, vh: 90, moon: 14, dk: 55 }],
+  retail: [21, { db: 11, bo: 11, dz: 11, or: 52, vk: 62, dg: 62, moon: 22, dk: 10 }] };
+const canTele = (v, id, level) => level >= (TELE[v][1][id] ?? TELE[v][0]);
+// Things a traveller should know about a place before setting off
+const SHUT = "isn't open in Forever yet (as of December 2026). This goes to where its entrance has always been.";
+const NOTE = {
+  forever: { 'Molten Core': SHUT, 'Blackwing Lair': SHUT, "Zul'Gurub": SHUT, "Ruins of Ahn'Qiraj": SHUT, "Ahn'Qiraj Temple": SHUT, Naxxramas: SHUT, 'City of Dalaran': 'needs the Dalaran Sewer Key: someone in the group must have done the quests for it.',
+    'The Drowned City': 'has its entrance under water, in a cave off the coast.', 'The Barrow Deeps': 'can also be entered from Mount Hyjal.' },
+  era: { Naxxramas: 'needs the Argent Dawn attunement before its portal in Plaguewood will take you in.' }, tbc: { Naxxramas: 'needs the Argent Dawn attunement before its portal in Plaguewood will take you in.' },
+  wrath: { Naxxramas: 'floats high above the ground. You need to fly up to it or be summoned.' }, mop: { Naxxramas: 'floats high above the ground. You need to fly up to it or be summoned.' }, retail: {}
+};
 const ALIAS = {
   sw: 'Stormwind City', stormwind: 'Stormwind City', org: 'Orgrimmar', orgri: 'Orgrimmar', if: 'Ironforge', uc: 'Undercity', tb: 'Thunder Bluff', darn: 'Darnassus', dar: 'Darnassus', exo: 'The Exodar',
   smc: 'Silvermoon City', sm: 'Scarlet Monastery', shat: 'Shattrath City', shatt: 'Shattrath City', dala: 'Dalaran', bb: 'Booty Bay', xr: 'The Crossroads', xroads: 'The Crossroads', crossroads: 'The Crossroads', stv: 'Stranglethorn Vale',
-  gadget: 'Gadgetzan', gadg: 'Gadgetzan', theramore: 'Theramore Isle', brd: 'Blackrock Depths', brs: 'Blackrock Spire', lbrs: 'Blackrock Spire', ubrs: 'Blackrock Spire', mc: 'Molten Core', bwl: 'Blackwing Lair', ony: "Onyxia's Lair", zg: "Zul'Gurub",
+  gadget: 'Gadgetzan', gadg: 'Gadgetzan', theramore: 'Theramore Isle', brd: 'Blackrock Depths', brs: 'Blackrock Spire', lbrs: ['Lower Blackrock Spire', 'Blackrock Spire'], ubrs: ['Upper Blackrock Spire', 'Blackrock Spire'], mc: 'Molten Core', bwl: 'Blackwing Lair', ony: "Onyxia's Lair", zg: "Zul'Gurub",
   aq20: "Ruins of Ahn'Qiraj", aq40: "Ahn'Qiraj Temple", aq: "Ahn'Qiraj Temple", naxx: 'Naxxramas', dm: 'Deadmines', vc: 'Deadmines', wc: 'Wailing Caverns', sfk: 'Shadowfang Keep', bfd: 'Blackfathom Deeps', stocks: 'Stormwind Stockade', gnomer: 'Gnomeregan',
   rfk: 'Razorfen Kraul', rfd: 'Razorfen Downs', rfc: 'Ragefire Chasm', ulda: 'Uldaman', zf: "Zul'Farrak", mara: 'Maraudon', st: 'Sunken Temple', scholo: 'Scholomance', strat: 'Stratholme', dme: 'Dire Maul',
   epl: 'Eastern Plaguelands', wpl: 'Western Plaguelands', ungoro: "Un'Goro Crater", kara: 'Karazhan', bt: 'Black Temple', ssc: 'Serpentshrine Cavern', za: "Zul'Aman", mgt: "Magisters' Terrace", swp: 'The Sunwell', icc: 'Icecrown Citadel', hfp: 'Hellfire Peninsula',
@@ -132,6 +145,22 @@ class World {
     return this.maps[m];
   }
   where(p) { const z = this.zones[p.z], c = this.continent(p); return z && z[0] !== p.name && z[0] !== c ? z[0] + ', ' + c : c; }
+  // the place a nickname stands for, or undefined
+  alias(n) { const l = [ALIAS[norm(n).replace(/ /g, '')] || []].flat().map(norm), has = (a, f) => this.places.some(p => f(p.n, a)); return l.find(a => has(a, (t, a) => t === a)) || l.find(a => has(a, (t, a) => t.startsWith(a))) || l.find(a => has(a, (t, a) => (' ' + t + ' ').includes(' ' + a + ' '))); }
+  // the player named this place outright, so near misses are only noise
+  exact(q, p) { const n = norm(q), a = this.alias(q); return n === p.n || !!a && (p.n === a || p.n.startsWith(a)); }
+  // words that find this very place again: names can repeat, as Dalaran does
+  ref(p) {
+    if (!p || p.k === 'x') return p?.name; const same = q => q && (q === p || q.name === p.name && q.m === p.m && Math.hypot(q.x - p.x, q.y - p.y) < 60), z = this.zones[p.z]?.[0];
+    for (const t of [p.name, z && `${p.name} ${z}`, `${p.name} ${this.continent(p)}`]) if (t && same(this.search(t)[0])) return t;
+    const at = z && this.coords(p.m, p.x, p.y, p.z); return at ? `${z} ${at}` : p.name;
+  }
+  note(p) { const t = p?.k === 'd' && NOTE[this.v][p.name]; return t ? `${p.name} ${t}` : ''; }
+  // why there is no route, where the reason is known
+  why(a, b, side) {
+    for (const p of [b, a]) { const own = { 2735: 'a', 2736: 'h' }[p?.m]; if (own && own !== side) return `${this.maps[p.m]} is ${own === 'a' ? 'an Alliance' : 'a Horde'} housing area, so ${side === 'a' ? 'Alliance' : 'Horde'} players can't travel there.`; }
+    return '';
+  }
   search(q, lim = 8) {
     q = q.trim(); if (!q) return [];
     const cm = q.match(/^(.+?)[\s,(]+(\d{1,2}(?:\.\d+)?)[\s,/]+(\d{1,2}(?:\.\d+)?)\)?$/);
@@ -141,13 +170,14 @@ class World {
       if (r.length) return r;
     }
     const n = norm(q); if (!n) return [];
-    const al = ALIAS[n.replace(/ /g, '')], an = al && norm(al), KB = { c: 9, z: 5, d: 4, t: 3 }, out = [];
+    const an = this.alias(n), KB = { c: 9, z: 5, d: 4, t: 3 }, out = [];
     for (const p of this.places) {
       let s = 0; const t = p.n;
-      if (an && (t === an || t.startsWith(an))) s = 120;
+      if (an && (t === an || t.startsWith(an) || (' ' + t + ' ').includes(' ' + an + ' '))) s = 120;
       else if (t === n) s = 110;
       else if (t.startsWith(n)) s = 80 - (t.length - n.length) * .3;
       else if (n.length > 1 && (' ' + t).includes(' ' + n)) s = 62 - (t.length - n.length) * .3;
+      else if (n.startsWith(t + ' ') && n.slice(t.length + 1).split(' ').every(a => (' ' + norm(this.where(p))).includes(' ' + a))) s = 61; // "dalaran broken isles"
       else if (n.length > 2 && t.replace(/ /g, '').includes(n.replace(/ /g, ''))) s = 46;
       else if (n.length > 3) {
         const full = lev(n, t), pre = lev(n, t.slice(0, n.length)), e = Math.min(full, pre + .5);
@@ -159,12 +189,14 @@ class World {
     if (/^\S+ \S/.test(n)) for (const o of out) if (norm(this.where(o[1])).includes(n.split(' ').pop())) o[0] += 2;
     return out.sort((a, b) => b[0] - a[0] || a[1].name.length - b[1].name.length).slice(0, lim).map(o => o[1]);
   }
-  nameOf(i, city) {
+  // the side a town belongs to, going by its flight masters
+  townOf(p) { if (p.f === undefined) { const l = this.pts.filter((q, i) => i < this.nT && q[2] === p.m && (q[1] === 'f' || q[1] === 'w') && q[0] === p.name && Math.hypot(q[3] - p.x, q[4] - p.y) < 400 && q[5]); p.f = l.length && l.every(q => q[5] === l[0][5]) ? l[0][5] : 'n'; } return p.f; }
+  nameOf(i, city, side) {
     const p = this.pts[i]; if (!city && p[1] === 'f') return p[0];
-    let b = null, d = 900; for (const q of this.places) if (q.m === p[2] && (q.k === 'c' || (!city && q.k === 't' && p[1] !== 'l'))) { const e = Math.hypot(q.x - p[3], q.y - p[4]); if (e < d) { d = e; b = q; } }
+    let b = null, d = 900; for (const q of this.places) if (q.m === p[2] && (q.k === 'c' || (!city && q.k === 't' && p[1] !== 'l'))) { const e = Math.hypot(q.x - p[3], q.y - p[4]); if (e < d && !(e > 250 && side && !'n'.includes(this.townOf(q)) && this.townOf(q) !== side)) { d = e; b = q; } }
     return b ? b.name : this.zoneName(p[2], p[3], p[4], p[6]);
   }
-  label(o, city) { return o.i < this.nT ? this.nameOf(o.i, city) : o.name; }
+  label(o, city) { return o.goal || (o.i < this.nT ? this.nameOf(o.i, city, o.side) : o.name); }
   base(side, brave) {
     const key = 'g' + side + (brave ? 'b' : ''), c = this[key]; if (c) return c;
     const n = this.nT, g = { taxi: Array.from({ length: n }, () => []), link: Array.from({ length: n }, () => []), walk: Array.from({ length: n }, () => []) }, ok = f => f === 'n' || f === side;
@@ -190,13 +222,13 @@ class World {
     const n = this.nT, side = o.side, g = this.base(side, o.brave), M = MOUNTS[o.mount] || MOUNTS.foot, avoid = o.avoid || new Set();
     const pts = this.pts, band = o.level <= 20 ? 16 : o.level <= 40 ? 4 : 1, DF = [1, 1.15, 1.6, 4], hop = o.pref === 'simple' ? 150 : 0;
     const extra = [[S.name, 's', S.m, S.x, S.y, 'n', S.z], [G.name, 'g', G.m, G.x, G.y, 'n', G.z]], tele = [];
-    const addTele = (p, label, t) => { extra.push([p[0], 'x', p[1], p[2], p[3], 'n', this.zoneAt(p[1], p[2], p[3])]); tele.push([n + extra.length - 1, label, t, p[0]]); };
+    const addTele = (p, label, t, id) => { if (id && (avoid.has('t' + id) || id !== 'dala' && !canTele(this.v, id, o.level))) return; extra.push([p[0], 'x', p[1], p[2], p[3], 'n', this.zoneAt(p[1], p[2], p[3])]); tele.push([n + extra.length - 1, label, t, id]); };
     if (!o.noTele) {
-      if (o.hearth) addTele([o.hearth.name, o.hearth.m, o.hearth.x, o.hearth.y], o.cls === 'shaman' ? 'Hearthstone or Astral Recall' : 'Hearthstone', 18);
-      if (o.dala && this.v === 'retail') addTele(CITY.db, 'Dalaran Hearthstone', 18);
-      if (o.cls === 'mage') for (const c of MAGE[this.v][side].split(' ')) addTele(CITY[c], 'Mage teleport', 18);
-      if (o.cls === 'druid') addTele(['Moonglade', 1, 7794, -2404], 'Teleport: Moonglade', 18);
-      if (o.cls === 'dk' && !['forever', 'era', 'tbc'].includes(this.v)) addTele(['Ebon Hold', 0, 2352, -5665], 'Death Gate', 18);
+      if (o.hearth) addTele([o.hearth.name, o.hearth.m, o.hearth.x, o.hearth.y], o.cls === 'shaman' && o.level >= 34 ? 'Hearthstone or Astral Recall' : 'Hearthstone', 18);
+      if (o.dala && this.v === 'retail') addTele(CITY.db, 'Dalaran Hearthstone', 18, 'dala');
+      if (o.cls === 'mage') for (const c of MAGE[this.v][side].split(' ')) addTele(CITY[c], 'Mage teleport', 18, c);
+      if (o.cls === 'druid') addTele(['Moonglade', 1, 7794, -2404], 'Teleport: Moonglade', 18, 'moon');
+      if (o.cls === 'dk' && !['forever', 'era', 'tbc'].includes(this.v)) addTele(['Ebon Hold', 0, 2352, -5665], 'Death Gate', 18, 'dk');
     }
     const N = n + extra.length, P = i => i < n ? pts[i] : extra[i - n];
     const reg = i => i < n ? this.region_[i] : this.region(P(i)[2], P(i)[3], P(i)[4]);
@@ -225,7 +257,7 @@ class World {
       if (u >= N) { const i = u - N; if (i < n) for (const [j, l] of g.taxi[i]) go(N + j, l / TAXI + (avoid.has('f' + j) && 1e5), { k: 'taxi', t: l / TAXI }); if (!avoid.has('f' + i)) go(i, 3, { k: 'land', t: 3 }); continue; }
       const p = P(u), a = [p[2], p[3], p[4]];
       const walkTo = (j, y, d) => { const r = Math.floor(d / band) % 4; go(j, y / ground * (o.pref === 'safe' ? DF[r] : 1) , { k: 'walk', t: y / ground, y, d: r }); };
-      if (u === n) for (const [j, label, t] of tele) go(j, t + hop, { k: 'tele', t, label });
+      if (u === n) for (const [j, label, t, id] of tele) go(j, t + hop, { k: 'tele', t, label, id });
       if (inZone(u)) go(n + 1, 0, { k: 'in', t: 0 });
       if (u < n) {
         if (!o.noTaxi && g.taxi[u].length && !avoid.has('f' + u)) go(N + u, 9 + hop, { k: 'board', t: 9 });
@@ -244,7 +276,7 @@ class World {
     }
     if (!isFinite(cost[n + 1]) || cost[n + 1] >= 1e5) return null;
     const chain = []; for (let u = n + 1; u !== n; u = prev[u]) chain.push([prev[u], u, via[u]]); chain.reverse();
-    const pos = u => { const p = P(u % N); return { m: p[2], x: p[3], y: p[4], z: p[6], name: p[0], kind: p[1], i: u % N }; };
+    const pos = u => { const p = P(u % N); return { m: p[2], x: p[3], y: p[4], z: p[6], name: p[0], kind: p[1], i: u % N, side }; };
     const steps = []; let cur = null;
     for (const [a, b, e] of chain) {
       const A = pos(a), B = pos(b);
@@ -256,9 +288,10 @@ class World {
       if ((e.k === 'walk' || e.k === 'fly') && last && last.k === e.k) { last.via.push(last.to); last.to = B; last.path.push(B); last.t += e.t; last.y += e.y; last.d = Math.max(last.d, e.d); continue; }
       const s = { k: e.k, from: A, to: B, t: e.t, path: [A, B], via: [], y: e.y || 0, d: e.d || 0 };
       if (e.k === 'link') { const l = this.links[e.i]; Object.assign(s, { k: l[2], li: e.i, wait: l[5], bn: l[6], hint: l[7] }); }
-      if (e.k === 'tele') s.label = e.label;
+      if (e.k === 'tele') { s.label = e.label; s.tid = e.id; }
       steps.push(s);
     }
+    const end = steps[steps.length - 1]; if (zoneGoal && end && (end.k === 'walk' || end.k === 'fly') && end.to.kind !== 'g') end.to.goal = G.name; // anywhere in the zone will do
     const kept = steps.filter(s => !((s.k === 'walk' || s.k === 'fly') && s.y < 25));
     return { steps: kept, time: steps.reduce((t, s) => t + s.t, 0) };
   }
@@ -270,13 +303,15 @@ class World {
     if (s.k === 'walk' || s.k === 'fly') {
       const nx = next && { taxi: 'the flight master', boat: 'the dock', zeppelin: 'the zeppelin tower', airship: 'the airship', portal: 'the portal', passage: 'the passage', tram: 'the Deeprun Tram', lift: 'the lift' }[next.k];
       const via = [...new Set(s.via.filter(v => !s.real || s.real.pts.some((p, i, a) => { const q = a[i + 1] || p, X = q[0] - p[0], Y = q[1] - p[1], L = X * X + Y * Y, t = L ? Math.max(0, Math.min(1, ((v.x - p[0]) * X + (v.y - p[1]) * Y) / L)) : 0; return Math.hypot(v.x - p[0] - t * X, v.y - p[1] - t * Y) < 160; })).map(v => this.label(v)))].filter(n => ![to, this.label(s.from)].some(o => bare(o) === bare(n))).slice(0, 4);
-      return [last && s.to.kind === 'g' ? `${V} to ${s.to.name}` : nx ? `${V} to ${nx} ${s.to.kind === 'x' ? '' : 'in ' + this.nameOf(s.to.i, s.to.kind === 'l')}`.trim() : `${V} to ${to}`, `${spot} on the map` + (via.length ? `, by way of ${via.join(', ')}` : ''), null];
+      return [last && s.to.kind === 'g' ? `${V} to ${s.to.name}` : nx ? `${V} to ${nx} ${s.to.kind === 'x' ? '' : 'in ' + this.nameOf(s.to.i, s.to.kind === 'l', s.to.side)}`.trim() : `${V} to ${to}`, `${spot} on the map` + (via.length ? `, by way of ${via.join(', ')}` : ''), null];
     }
-    if (s.k === 'tele') return [`Use ${s.label === 'Mage teleport' ? 'Teleport: ' + s.to.name : s.label}`, `Takes you to ${s.to.name}`, null];
-    const dest = s.bn && !/dock|within|travel to|^enter|^exit|^leave|captain|tunnel to|traverse|teleport to|sanctum|earthshrine/i.test(s.bn) ? clean(s.bn) : this.nameOf(s.to.i, true);
+    if (s.k === 'tele') return [`Use ${s.label === 'Mage teleport' ? 'Teleport: ' + s.to.name : s.label}`, `Takes you to ${s.to.name}`, s.tid ? 't' + s.tid : null, s.label === 'Mage teleport' ? 'Teleport: ' + s.to.name : s.label];
+    const dest = s.bn && !/dock|within|travel to|^enter|^exit|^leave|captain|tunnel to|traverse|teleport to|sanctum|earthshrine/i.test(s.bn) ? clean(s.bn) : this.nameOf(s.to.i, true, s.to.side);
     const hint = s.hint && !/\[/.test(s.hint) ? s.hint.replace(/^Traverse/, 'Go through') : s.wait ? `Runs from ${clean(this.pts[s.from.i][0])}` : '';
     return [s.k === 'portal' || s.k === 'passage' ? `${VERB[s.k]} to ${dest}` : `Take the ${VERB[s.k].toLowerCase()} to ${dest}`, hint, s.k === 'lift' ? null : 'l' + s.li, `${VERB[s.k]}: ${dest}`];
   }
+  // ids from describe() that exist here; anything else is a typing mistake
+  known(id) { const n = +id.slice(1); return id[0] === 'f' ? this.pts[n]?.[1] === 'f' && n < this.nT : id[0] === 'l' ? !!this.links[n] : ['dala', 'moon', 'dk', ...'ah'.split('').flatMap(s => MAGE[this.v][s].split(' '))].includes(id.slice(1)); }
   plan(S, G, o) {
     let best = this.route(S, G, o); if (!best && !o.brave) { o = { ...o, brave: true }; best = this.route(S, G, o); if (best) best.brave = true; } if (!best) return [];
     const sig = r => r.steps.map(s => s.k + (s.k === 'walk' || s.k === 'fly' ? '' : s.to.i)).join('|'), res = [best], seen = new Set([sig(best)]);
@@ -290,6 +325,6 @@ class World {
     const [f, ...rest] = res; return [f, ...rest.sort((a, b) => a.time - b.time).slice(0, 3)];
   }
 }
-root.Planner = { LANDS, landOf, VERSIONS, MOUNTS, mountsFor, defaultMount, mins, World, norm };
+root.Planner = { LANDS, landOf, VERSIONS, MOUNTS, mountsFor, defaultMount, mins, World, norm, lev };
 if (typeof module !== 'undefined') module.exports = root.Planner;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,0 +1,21 @@
+// node tools/test-places.js [version] : names, zones, nicknames, link text, teleport levels and notes
+const fs=require('fs'),P=require('../engine.js');let bad=0;const ok=(c,m)=>{if(!c){bad++;console.log('BAD',m)}};
+for(const v of process.argv[2]?[process.argv[2]]:Object.keys(P.VERSIONS)){const W=new P.World(v,JSON.parse(fs.readFileSync(`${__dirname}/../data/${v}.json`))),find=q=>W.search(q)[0],old=v!=='mop'&&v!=='retail',max=P.VERSIONS[v].max;
+  const in_=(q,name,zone)=>{const p=find(q);ok(p?.name===name&&W.where(p).startsWith(zone),`${v} ${q}: ${p?.name} in ${p&&W.where(p)}, wanted ${name} in ${zone}`)};
+  in_('ony',"Onyxia's Lair",'Dustwallow Marsh');in_('bfd','Blackfathom Deeps','Ashenvale');in_('uldaman','Uldaman','Badlands');in_('sm','Scarlet Monastery','Tirisfal Glades');in_('rfk','Razorfen Kraul',old?'The Barrens':'Southern Barrens');in_('rfd','Razorfen Downs',old?'The Barrens':'Thousand Needles');
+  in_('naxx','Naxxramas',['forever','era','tbc'].includes(v)?'Eastern Plaguelands':'Dragonblight');in_('zg',"Zul'Gurub",old?'Stranglethorn Vale':'Northern Stranglethorn');in_('nesingwary expedition',"Nesingwary's Expedition",old?'Stranglethorn Vale':'Northern Stranglethorn');
+  in_('ubrs',v==='retail'?'Upper Blackrock Spire':'Blackrock Spire','Burning Steppes');in_('lbrs',v==='retail'?'Lower Blackrock Spire':'Blackrock Spire','Burning Steppes');if(old)ok(!W.places.some(p=>p.name==='Scarlet Halls'),v+' has Scarlet Halls');
+  for(const [q,n] of Object.entries({org:'Orgrimmar',ogrimar:'Orgrimmar',sw:'Stormwind City',uc:'Undercity',tb:'Thunder Bluff',if:'Ironforge',darn:'Darnassus',bb:'Booty Bay',xroads:old?'The Crossroads':null,gadget:'Gadgetzan',dm:'Deadmines',brd:'Blackrock Depths',stranglthorn:old?'Stranglethorn Vale':null,thelsmar:'Thelsamar'}))if(n)ok(find(q)?.name===n,`${v} ${q} → ${find(q)?.name}`);
+  // the text in a shared link has to find the same place again
+  let lost=0;for(const p of W.places){const f=find(W.ref(p));if(!f||f.m!==p.m||Math.hypot(f.x-p.x,f.y-p.y)>250){lost++;ok(false,`${v} link text "${W.ref(p)}" for ${p.name} (${W.where(p)}) finds ${f&&f.name+' '+W.where(f)}`)}}
+  // class teleports appear at their level and not one below; ruling one out works
+  const tele=(from,to,side,cls,level,id)=>W.plan(find(from),find(to),{side,cls,level,mount:'foot',pref:'fast',avoid:new Set()})[0]?.steps.some(s=>s.k==='tele'&&(!id||s.tid===id));
+  const L=v==='mop'?17:v==='retail'?21:20;ok(tele('org','uc','h','mage',L-1,v==='retail'?'uc2':'uc')!==true,v+' mage teleport too early');
+  const tb=old?30:L;ok(tele('uc','thunder bluff','h','mage',tb,'tb'),v+' no teleport at '+tb);ok(tele('uc','thunder bluff','h','mage',tb-1,'tb')!==true,v+' Thunder Bluff too early');
+  const w=W.plan(find('uc'),find('thunder bluff'),{side:'h',cls:'mage',level:max,mount:'foot',pref:'fast',avoid:new Set(['ttb'])})[0];ok(w&&!w.steps.some(s=>s.tid==='tb'),v+' ruled-out teleport still used');ok(W.known('ttb')&&!W.known('tzz')&&!W.known('f9999')&&!W.known('l9999'),v+' step ids');
+  // nobody is sent to an enemy town's name on the way to a zone
+  if(old){const r=W.plan(find('goldshire'),find('stranglethorn vale'),{side:'a',level:40,mount:'g60',pref:'fast',noTaxi:true,avoid:new Set()})[0],s=r.steps[r.steps.length-1];ok(W.describe(s,null,true,'g60')[0]==='Ride to Stranglethorn Vale',v+' zone label: '+W.describe(s,null,true,'g60')[0])}
+  if(v==='forever'){for(const n of ['Molten Core','Naxxramas','City of Dalaran'])ok(W.note(find(n)),n+' has no note');for(const n of ['The Hall of Thanes','Ruins of Lordaeron','Excavation Site: Wetlands','City of Dalaran','The Drowned City',"Krol'dok Stronghold",'Alcaz Prison','Blackmaw Hold',"The Shaper's Terrace",'The Barrow Deeps','Hyjal Summit'])for(const side of 'ah'){const r=W.plan(find(side==='a'?'sw':'org'),find(n),{side,level:60,mount:'g60',pref:'fast',avoid:new Set()});ok(find(n)?.name===n&&r.length,`no way to ${n} for ${side}`)}}
+  if(v==='retail'){ok(/Horde housing/.test(W.why(find('boralus'),find('the bluffs'),'a')),'no reason for the housing area');ok(W.plan(find("founder's point"),find('oribos'),{side:'a',level:90,mount:'sky',pref:'fast',avoid:new Set()}).length,"no way out of Founder's Point")}
+  console.log(v,W.places.length,'places, link text lost',lost)}
+console.log(bad?bad+' FAILED':'place checks passed');process.exit(bad?1:0);

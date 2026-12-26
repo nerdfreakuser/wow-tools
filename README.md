@@ -53,7 +53,7 @@ The other versions use the same land with the parts only Forever has closed off 
 
 ## Claude skill
 
-`skill.html` offers `downloads/wow-tools-skill.zip`, which gives Claude the same planner and herb guide. The instructions and scripts are in `skill/`; the engine, data and herb logic are copied from the site. After changing any of them, rebuild it:
+`skill.html` offers `downloads/wow-tools-skill.zip`, which gives Claude the same planner and herb guide. The instructions and scripts are in `skill/`; the engine, journey codes, data and herb logic are copied from the site. After changing any of them, rebuild it:
 
     python tools/make-skill.py
 

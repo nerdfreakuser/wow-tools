@@ -1,5 +1,5 @@
 // Finds the quickest way between two places. Run with --help for the options.
-const fs = require('fs'), path = require('path'), zlib = require('zlib'), P = require('./engine.cjs'), Ground = require('./paths.cjs');
+const fs = require('fs'), path = require('path'), zlib = require('zlib'), P = require('./engine.cjs'), Ground = require('./paths.cjs'), Journey = require('./journey.cjs');
 const HELP = `node route.cjs "<from>" "<to>" --version V [options]
 node route.cjs --find "<place>" --version V      list places that match a name
 
@@ -14,10 +14,13 @@ node route.cjs --find "<place>" --version V      list places that match a name
   --prefer    fast | simple | safe       simple = fewer changes; safe = safer roads (old world only)
   --no-flights                           has no flight paths yet
   --brief                                leave out the walking directions
+  --code      addon | tomtom             also print the best route as text to paste into the game;
+                                         needs --faction. addon = our Route Planner addon, forever only
+  --save      file                       write that text to a file as well, so it can be handed over unchanged
   --without   ids                        steps the player can't use, from the [brackets], comma separated
 
 Places: names, nicknames ("org", "brd"), typos, or map coordinates ("Durotar 45, 60").`;
-const FLAGS = ['version', 'faction', 'level', 'mount', 'class', 'hearth', 'prefer', 'without', 'find'];
+const FLAGS = ['version', 'faction', 'level', 'mount', 'class', 'hearth', 'prefer', 'without', 'find', 'code', 'save'];
 const args = process.argv.slice(2), o = {}, pos = [];
 const stop = m => { console.error(m); process.exit(1); };
 if (!args.length || args.includes('--help')) { console.log(HELP); process.exit(); }
@@ -49,6 +52,10 @@ if (pref === 'safe' && !V.classic) stop(`--prefer safe only works for ${Object.v
 const cls = (o.class || '').toLowerCase().replace(/^death ?knight$/, 'dk');
 if (cls && !['mage', 'druid', 'dk', 'shaman', 'monk', 'warrior', 'paladin', 'hunter', 'rogue', 'priest', 'warlock', 'demonhunter', 'evoker'].includes(cls.replace(/ /g, ''))) stop(`Unknown class "${o.class}".`);
 const f = (o.faction || '').toLowerCase()[0]; if (f && f !== 'a' && f !== 'h') stop('--faction is alliance or horde.');
+const code = (o.code || '').toLowerCase(); if (code && !['addon', 'tomtom'].includes(code)) stop('--code is addon or tomtom.');
+if (code === 'addon' && v !== 'forever') stop(`The Route Planner addon only works in WoW Forever. For ${V.name}, use --code tomtom.`);
+if (code && !f) stop('--code needs --faction, because the two sides get different routes.');
+if (o.save && !code) stop('--save goes with --code.');
 const find = q => {
   const r = W.search(q), p = r[0]; if (!p) stop(`Nothing in ${V.name} matches "${q}". Try the zone, or another version.`);
   const rest = r.slice(1, 4).filter(x => x.name !== p.name || x.m !== p.m);
@@ -75,6 +82,15 @@ for (const side of f ? [f] : ['a', 'h']) {
       if (s.real && !i && !o.brief && s.real.yards > 250) for (const d of s.real.steps) console.log(`     - ${d.text}${d.at ? ` (to ${d.at})` : ''}${d.warn ? ` WARNING: ${d.warn}` : ''}`);
     });
   });
+  if (code) {
+    const ts = rs[0].steps.map((s, n) => W.describe(s, rs[0].steps[n + 1], n === rs[0].steps.length - 1, mount));
+    const text = code === 'addon' ? Journey.forAddon(W, rs[0], ts, { from: a.name, to: b.name, side }) : Journey.forTomTom(W, rs[0], ts);
+    if (!text) console.log('\nNo TomTom list: this route has no point on a map to aim for.');
+    else {
+      console.log(`\n${code === 'addon' ? 'ADDON CODE (one line; type /route in the game and paste)' : 'TOMTOM LIST (type /ttpaste in the game, paste, press Paste)'}, best route only:\n${text}`);
+      if (o.save) { fs.writeFileSync(o.save, text); console.log(`(also saved to ${path.resolve(o.save)})`); }
+    }
+  }
   // The part after # stays in the browser; it is not sent to the site.
   const q = new URLSearchParams({ v, side, level, mount, from: a.name, to: b.name, pref }); if (cls) q.set('cls', cls); if (o.noTaxi) q.set('nofp', '1');
   console.log(`\nMap: https://nerdfreakuser.github.io/wow-tools/#${q}` + (hearth || avoid.length || o.dalaran ? '\n  (the link leaves out the hearthstones and ruled-out steps, so it may show a different route)' : ''));

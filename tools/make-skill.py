@@ -19,7 +19,7 @@ logic = ("// Copied from the site's herb guide by tools/make-skill.py\n"
   + body + "module.exports = { " + ', '.join(names) + " };\n")
 
 # .cjs, so the scripts still run inside a project whose package.json says "type": "module"
-files = {'SKILL.md': md, 'LICENSE': read('LICENSE'), 'scripts/engine.cjs': read('engine.js'), 'scripts/paths.cjs': read('paths.js'), 'scripts/herb-logic.cjs': logic,
+files = {'SKILL.md': md, 'LICENSE': read('LICENSE'), 'scripts/engine.cjs': read('engine.js'), 'scripts/paths.cjs': read('paths.js'), 'scripts/journey.cjs': read('journey.js'), 'scripts/herb-logic.cjs': logic,
   'data/herbs.json': json.dumps(data, ensure_ascii=False, separators=(',', ':')),
   'CREDITS.md': '# Credits\n\n' + read('README.md').split('## Credits and licence')[1].strip() + '\n\nSource: https://github.com/nerdfreakuser/wow-tools\n'}
 for p in ['scripts/route.cjs', 'scripts/herbs.cjs']: files[p] = read('skill/' + p)

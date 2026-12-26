@@ -1,6 +1,6 @@
 ---
 name: wow-tools
-description: Plans the quickest route between any two places in World of Warcraft (Retail, WoW Forever, Classic Era, Hardcore, Season of Discovery, Burning Crusade, Wrath and Mists Classic) with real flight paths, boats, zeppelins, portals and travel times, and gives Herbalism levelling advice for WoW Forever. Use this whenever someone asks how to get somewhere in WoW, the fastest way to a zone, city, dungeon or raid, which boat, zeppelin, portal or flight path to take, how to run somewhere without a flight path, how long a trip takes, or where to pick herbs, level Herbalism or find a Herbalism trainer in Forever, even if they only use nicknames like "org to bb" or never say "route". Don't answer WoW travel questions from memory, because the travel network differs between versions.
+description: Plans the quickest route between any two places in World of Warcraft (Retail, WoW Forever, Classic Era, Hardcore, Season of Discovery, Burning Crusade, Wrath and Mists Classic) with real flight paths, boats, zeppelins, portals and travel times, and gives Herbalism levelling advice for WoW Forever. Use this whenever someone asks how to get somewhere in WoW, the fastest way to a zone, city, dungeon or raid, which boat, zeppelin, portal or flight path to take, how to run somewhere without a flight path, how long a trip takes, for a code to paste into the Route Planner addon or TomTom, or where to pick herbs, level Herbalism or find a Herbalism trainer in Forever, even if they only use nicknames like "org to bb" or never say "route". Don't answer WoW travel questions from memory, because the travel network differs between versions.
 license: GPL-3.0. See LICENSE.
 compatibility: Needs Node.js to run the bundled scripts. No internet access or packages needed.
 ---
@@ -26,6 +26,25 @@ node scripts/route.cjs "org" "booty bay" --version forever --faction horde --lev
 - If they have no flight paths, or say they have to run or walk there, use `--no-flights`.
 - Lines starting with `-` under a step are walking directions worked out from the real terrain, with map coordinates to check on the way. Include them when the player is new to the area, has no flight path, or asks how to get there on foot. Otherwise `--brief` leaves them out.
 - Only pass `--hearth` when the hearthstone is off cooldown.
+
+### Codes to paste into the game
+
+Add `--code` when the player asks for a code, an import string, waypoints, or an arrow to follow in the game. It needs `--faction`, so ask if you don't know it.
+
+```bash
+node scripts/route.cjs "thelsamar" "menethil" --version forever --faction alliance --level 24 --no-flights --code addon --save route.txt
+```
+
+- `--code addon` is for the free Route Planner addon, WoW Forever only: type `/route` in the game and press Ctrl+V. If they don't have it yet, it's at https://nerdfreakuser.github.io/wow-tools/addon.html
+- `--code tomtom` is for the TomTom addon in any version: type `/ttpaste`, paste, press Paste. TomTom heads for the nearest point next, not the next in order.
+
+In Forever, use `addon` unless they mention TomTom. Otherwise use `tomtom`.
+
+Put the code in a code block by itself, so it has a copy button. Copy it from the output character for character: don't wrap, shorten, tidy or re-order it, and don't fix the `%` signs or numbers. The TomTom list runs from the end of the trip to the start on purpose. The addon rejects a code with a wrong character, but TomTom has no such check and would quietly send the player to the wrong spot. So if you can give the player files, also give them the one written by `--save`, especially for a long TomTom list.
+
+Never write or edit a code yourself. If the route changes, run the script again. Always include the map link too: its "Copy for WoW" and "Copy for TomTom" buttons are the backup if a paste is refused.
+
+The code holds the best route only. To give another one, rule out a step with `--without` and run it again.
 
 ## Herbalism in WoW Forever: `scripts/herbs.cjs`
 

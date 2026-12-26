@@ -85,7 +85,7 @@ for (const side of f ? [f] : ['a', 'h']) {
     if (!i && (r.brave || W.hostile(b, side))) console.log(`  WARNING: enemy territory, guards will attack${r.brave ? '; there is no friendly way in' : ''}.`);
     r.steps.forEach((s, n) => {
       const [what, more, id] = W.describe(s, r.steps[n + 1], n === r.steps.length - 1, mount);
-      console.log(`  ${n + 1}. ${what}, ${P.mins(s.t)}${s.wait ? ` (about ${P.mins(s.wait)} wait)` : ''}${id ? ` [${id}]` : ''}${more ? `\n     ${more}` : ''}${s.d >= 2 ? `\n     WARNING: ${s.d === 3 ? 'very dangerous' : 'risky'} road at level ${level}` : ''}`);
+      console.log(`  ${n + 1}. ${what}, ${P.mins(s.t)}${s.wait ? ` (about ${P.mins(s.wait)} wait)` : ''}${id ? ` [${id}]` : ''}${more ? `\n     ${more}` : ''}${s.d >= 2 ? `\n     WARNING: ${s.d === 3 ? 'very dangerous' : 'risky'} road at level ${level}` : ''}${s.foes ? `\n     WARNING: ${W.guards(s)}` : ''}`);
       if (s.real && !i && !o.brief && s.real.yards > 250) for (const d of s.real.steps) console.log(`     - ${d.text}${d.at ? ` (to ${d.at})` : ''}${d.warn ? ` WARNING: ${d.warn}` : ''}`);
     });
   });

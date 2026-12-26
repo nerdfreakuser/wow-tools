@@ -25,14 +25,14 @@ function walk(s) {
   // the first and last yards, to a door or dock the ground map can't show
   if (hyp(out[0], start) > 6) out.unshift([...start, 0, -1]);
   if (hyp(out[out.length - 1], end) > 6) out.push([...end, 0, -1]);
-  return [out, steps.map((d, i) => [i === steps.length - 1 ? out.length - 1 : out.findIndex(p => p[3] === i), d.text, d.warn])];
+  return [out, steps.map((d, i) => [i === steps.length - 1 ? out.length - 1 : out.findIndex(p => p[3] === i), d.text, d.warn, d.foe])];
 }
 // r: a route from plan(), after Ground.refine. ts: describe() of each step. o: { from, to, side }
 function forAddon(W, r, ts, o) {
   const rec = [['V', W.v, o.side, enc(o.from), enc(o.to), Math.round(r.time)]];
   const place = (k, p) => rec.push([k, p.m, Math.round(p.x), Math.round(p.y)]);
   r.steps.forEach((s, i) => {
-    rec.push(['S', s.k, Math.round(s.t), enc(ts[i][0]), enc(ts[i][1])]);
+    rec.push(['S', s.k, Math.round(s.t), enc(ts[i][0]), enc([ts[i][1], s.foes && W.guards(s)].filter(Boolean).join('. '))]);
     if (s.k !== 'walk' && s.k !== 'fly') { if (s.k !== 'tele') place('A', s.from); return place('B', s.to); }
     const [pts, says] = walk(s), f = ['P', s.from.m]; let x = 0, y = 0;
     for (const p of pts) { const X = Math.round(p[0]), Y = Math.round(p[1]); f.push(X - x, Y - y); x = X; y = Y; }
@@ -54,7 +54,7 @@ function forTomTom(W, r, ts) {
     if (s.k !== 'walk' && s.k !== 'fly') return add(s.from.m, s.from.x, s.from.y, null, dot(ts[i][0]));
     // extra points on the long bends, so the arrow doesn't aim through a hill
     const [pts, says] = walk(s), keep = says.map(q => q[0]), k = thin(pts, [0, ...keep, pts.length - 1], 60).slice(1); let j = 0;
-    for (const q of k) { while (j < says.length - 1 && says[j][0] < q) j++; const t = says[j]?.[1] || dot(ts[i][0]); if (!q || l.text !== t || l.step !== i) n++; l.text = t; l.step = i; add(s.from.m, pts[q][0], pts[q][1], s.real?.steps[j]?.zone, t, n); }
+    for (const q of k) { while (j < says.length - 1 && says[j][0] < q) j++; const t = says[j]?.[1] ? says[j][1] + (says[j][3] ? ` Careful: ${says[j][3]}.` : '') : dot(ts[i][0]); if (!q || l.text !== t || l.step !== i) n++; l.text = t; l.step = i; add(s.from.m, pts[q][0], pts[q][1], s.real?.steps[j]?.zone, t, n); }
   });
   return l.map(p => `/way ${p.at} ${p.text}`).reverse().join('\n');
 }

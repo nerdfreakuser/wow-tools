@@ -1,7 +1,7 @@
 -- Route Planner: events, errors and saved settings
 local _, RP = ...
 
-RP.version = "1.1.2"
+RP.version = "1.1.3"
 
 -- the game version, as the website names it; nil where the website has no routes
 local build = select(4, GetBuildInfo())

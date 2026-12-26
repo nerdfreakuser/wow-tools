@@ -28,6 +28,9 @@ const defaultMount = (v, lvl) => {
 };
 // Lands where flying has to be learned separately: [level, level with the account-wide tome, name]
 const WINGS = { wrath: { 571: [77, 68, 'Northrend'] }, mop: { 571: [68, 68, 'Northrend'], 870: [90, 85, 'Pandaria'] } };
+// guarded towns without a flight master in some versions
+const HOMES = { a: ['Goldshire', 'Kharanos', 'Dolanaar', 'Azure Watch'], h: ['Razor Hill', 'Brill', 'Bloodhoof Village', "Sen'jin Village", 'Falconwing Square', 'Fairbreeze Village'] };
+const GUARDS = 240; // seconds worth spending to keep out of an enemy town
 const TAXI = 30; // measured yards per second
 const CITY = {
   sw: ['Stormwind', 0, -9004, 870], if: ['Ironforge', 0, -4613, -915], da: ['Darnassus', 1, 9655, 2510], ex: ['The Exodar', 530, -4031, -11569],
@@ -269,6 +272,16 @@ class World {
   }
   // the side a town belongs to, going by its flight masters
   townOf(p) { if (p.f === undefined) { const l = this.pts.filter((q, i) => i < this.nT && q[2] === p.m && (q[1] === 'f' || q[1] === 'w') && q[0] === p.name && Math.hypot(q[3] - p.x, q[4] - p.y) < 400 && q[5]); p.f = l.length && l.every(q => q[5] === l[0][5]) ? l[0][5] : 'n'; } return p.f; }
+  // towns whose guards attack this side: flight masters of the other side with none of ours beside them, home towns that have none, and capitals.
+  // r: this close is worth a warning, R: walking paths start to bend away
+  foes(side) {
+    const c = (this.foe_ ||= {}); if (c[side]) return c[side]; const own = this.pts.slice(0, this.nT).filter(p => p[1] === 'f' && (p[5] === side || p[5] === 'n')), l = c[side] = [], who = side === 'a' ? 'Horde' : 'Alliance';
+    const add = (name, m, x, y, r) => { if (/Garrison|Lunarfall|Thunder Bluff/.test(name) || this.sky(m, x, y) || this.aboard(m, x, y) || own.some(p => p[2] === m && Math.hypot(p[3] - x, p[4] - y) < 400)) return; l.push({ name: name.replace(/ \((Alliance|Horde)\)/, ''), who, m, x, y, r, R: r === 100 ? 220 : 420, land: this.landOf(m, x, y) }); };
+    for (const p of this.pts.slice(0, this.nT)) if (p[1] === 'f' && p[5] !== side && p[5] !== 'n' && !this.hostile({ k: 'c', name: p[0], m: p[2] }, side)) add(p[0], p[2], p[3], p[4], 100);
+    for (const p of this.places) if (this.hostile(p, side)) add(p.name, p.m, p.x, p.y, 300); else if (p.k === 't' && HOMES[side === 'a' ? 'h' : 'a'].includes(p.name) && !l.some(q => q.name === p.name)) add(p.name, p.m, p.x, p.y, 100);
+    return l;
+  }
+  foesOn(land, side) { const c = (this.foeL ||= {}); return c[land + side] ||= this.foes(side).filter(f => f.land === land); }
   nameOf(i, city, side) {
     const p = this.pts[i]; if (this.aboard(p[2], p[3], p[4])) return 'the Vindicaar'; if (!city && p[1] === 'f') return p[0];
     let b = null, d = 900; for (const q of this.places) if (q.m === p[2] && (q.k === 'c' || (!city && q.k === 't' && p[1] !== 'l'))) { const e = Math.hypot(q.x - p[3], q.y - p[4]); if (e < d && !(e > 250 && side && !'n'.includes(this.townOf(q)) && this.townOf(q) !== side)) { d = e; b = q; } }
@@ -285,10 +298,17 @@ class World {
     if (this.classic && !this.measured) for (let i = 0; i < n; i++) if (this.pts[i][2] < 2 && (this.pts[i][1] === 'l' || !g.walk[i].length)) for (const [j, y] of this.near(this.pts[i], 6, 2200)) if (j !== i) { g.walk[i].push([j, y, 0]); g.walk[j].push([i, y, 0]); }
     return this[key] = g;
   }
-  // true walking distance where the ground is loaded (this.ground: map id -> Ground), else the estimate
-  walked(a, b, est) {
-    const f = this.landOf(a[2], a[3], a[4]), g = this.ground?.[f]; if (!g?.yards || f !== this.landOf(b[2], b[3], b[4])) return est; const k = `${a[2]},${a[3]},${a[4]},${b[3]},${b[4]}`, M = this.memo ||= new Map();
-    if (!M.has(k)) M.set(k, g.yards([a[3], a[4]], [b[3], b[4]])); return M.get(k) ?? est;
+  // how risky the stored roads along this path are, at each level band: both ends of the road lie by the path
+  roads(path, m, side) {
+    const by = new Set(), run = path.run.filter((q, i) => i % 6 === 0 || i === path.run.length - 1); let out = 0;
+    for (const j of this.byMap[m] || []) { const p = this.pts[j]; if (j < this.nT && run.some(q => Math.hypot(q.x - p[3], q.y - p[4]) < 350)) by.add(j); }
+    for (const [a, b, , da, dh] of this.walk || []) { const d = side === 'a' ? da : dh; if (d > 0 && by.has(a) && by.has(b)) for (const k of [1, 4, 16]) out += Math.max(0, (Math.floor(d / k) % 4) - (Math.floor(out / k) % 4)) * k; }
+    return out;
+  }
+  // [true walking distance where the ground is loaded (this.ground: map id -> Ground), else the estimate; whether it passes an enemy town; the risk of its roads]
+  walked(a, b, est, side) {
+    const f = this.landOf(a[2], a[3], a[4]), g = this.ground?.[f]; if (!g?.yards || f !== this.landOf(b[2], b[3], b[4])) return [est, 0, 0]; const k = `${side},${a[2]},${a[3]},${a[4]},${b[3]},${b[4]}`, M = this.memo ||= new Map();
+    if (!M.has(k)) { const y = g.yards([a[3], a[4]], [b[3], b[4]], this.foesOn(f, side)); M.set(k, [y, y == null ? 0 : g.hits, y == null || !this.classic ? 0 : this.roads(g.last, a[2], side)]); } const [y, hit, d] = M.get(k); return [y ?? est, hit, d];
   }
   near(p, k, max) {
     const a = [p[2], p[3], p[4]], l = [], f = this.landOf(...a);
@@ -317,13 +337,15 @@ class World {
     const graphed = p => this.graphed(p[2], p[3], p[4]), sky = p => this.sky(p[2], p[3], p[4]);
     const ground = M[1], free = [];
     for (let i = n; i < N; i++) free.push(i);
+    const more = []; // longer links from the start and to the goal, measured only if they could beat the route found without them
     const xw = {}; // walking edges touching extra nodes on graphed continents
-    const put = (a, b, y) => { (xw[a] ||= []).push([b, y, 0]); (xw[b] ||= []).push([a, y, 0]); };
+    const put = (a, b, y, hit, d = 0) => { (xw[a] ||= []).push([b, y, d, hit]); (xw[b] ||= []).push([a, y, d, hit]); };
     for (const i of free) if (graphed(P(i))) {
       let l = this.near(P(i), this.groundAt(...P(i).slice(2, 5)) ? 12 : 7, 1800); if (l.length < 3) l = this.near(P(i), 5, 5000).map(([j, y]) => [j, y * (y > 2400 ? 1.2 : 1)]); if (!l.length) l = this.near(P(i), 3, 1e5);
       // on the old continents a gap in the ground map falls back to an estimate; elsewhere it usually means a cliff or the void
-      const join = (j, est) => { const y = this.walked(P(i), P(j), (P(i)[2] > 1 || !this.classic && est > 550) && this.groundAt(...P(i).slice(2, 5)) ? null : est); if (y != null) put(i, j, y); };
+      const join = (j, est) => { const [y, hit, d] = this.walked(P(i), P(j), (P(i)[2] > 1 || !this.classic && est > 550) && this.groundAt(...P(i).slice(2, 5)) ? null : est, side); if (y != null) put(i, j, y, hit, d); };
       for (const [j, y] of l) if (graphed(P(j))) join(j, y);
+      if (i < n + 2 && this.groundAt(...P(i).slice(2, 5))) for (const [j, y] of this.near(P(i), 20, 3000)) if (graphed(P(j)) && !l.some(q => q[0] === j)) more.push([i, j, y / 1.35 / ground, () => join(j, y)]);
       // a dungeon door inside a cliff, with no real path from anywhere: estimate from the nearest stop
       if (!this.classic && P(i)[2] < 2 && !xw[i] && (i === n ? S : i === n + 1 ? G : {}).k === 'd') for (const [j, y] of this.near(P(i), 1, 1700)) if (graphed(P(j))) put(i, j, y);
       // Argus is broken ground that the map can't follow everywhere, and a zone's pin is only its middle: estimate those too
@@ -331,8 +353,10 @@ class World {
       for (const j of free) if (j > i && P(j)[2] === P(i)[2] && graphed(P(j)) && this.landOf(...P(j).slice(2, 5)) === this.landOf(...P(i).slice(2, 5)) && this.sameLand(P(i).slice(2, 5), P(j).slice(2, 5))) { const d = Math.hypot(P(i)[3] - P(j)[3], P(i)[4] - P(j)[4]); if (d < 2200) join(j, d * (d < 1000 ? 1.3 : 1.7)); }
     }
     const zoneGoal = G.k === 'z', gz = G.z, inZone = i => { if (!zoneGoal || i >= n) return false; const p = pts[i]; if (p[6] !== gz || p[2] !== G.m || this.aboard(p[2], p[3], p[4])) return false; const zn = this.groundAt(p[2], p[3], p[4])?.zoneAt?.(p[3], p[4]); if (zn && zn !== this.zones[gz][0] && this.zones.some(q => q[0] === zn)) return false; if (p[1] === 'f') return true; const z = this.zones[gz]; return Math.abs(p[3] - (z[2] + z[4]) / 2) < (z[4] - z[2]) * .4 && Math.abs(p[4] - (z[3] + z[5]) / 2) < (z[5] - z[3]) * .4; };
+    let cost, prev, via, done;
     // states: 0..N-1 on the ground, N..2N-1 in the air on a taxi
-    const cost = new Float64Array(2 * N).fill(Infinity), prev = new Int32Array(2 * N).fill(-1), via = new Array(2 * N), done = new Uint8Array(2 * N);
+    for (let pass = 0; ; pass++) {
+    cost = new Float64Array(2 * N).fill(Infinity); prev = new Int32Array(2 * N).fill(-1); via = new Array(2 * N); done = new Uint8Array(2 * N);
     cost[n] = 0;
     for (;;) {
       let u = -1, c = Infinity; for (let i = 0; i < 2 * N; i++) if (!done[i] && cost[i] < c) { c = cost[i]; u = i; }
@@ -340,7 +364,7 @@ class World {
       const go = (v, w, e) => { if (!done[v] && c + w < cost[v]) { cost[v] = c + w; prev[v] = u; via[v] = e; } };
       if (u >= N) { const i = u - N; if (i < n) for (const [j, l] of g.taxi[i]) go(N + j, l / TAXI + (avoid.has('f' + j) && 1e5), { k: 'taxi', t: l / TAXI }); if (!avoid.has('f' + i)) go(i, 3, { k: 'land', t: 3 }); continue; }
       const p = P(u), a = [p[2], p[3], p[4]];
-      const walkTo = (j, y, d) => { if (G.air && j === n + 1) return; const r = Math.floor(d / band) % 4; go(j, y / ground * (o.pref === 'safe' ? DF[r] : 1) , { k: 'walk', t: y / ground, y, d: r }); };
+      const walkTo = (j, y, d, hit) => { if (G.air && j === n + 1) return; const r = Math.floor(d / band) % 4; go(j, y / ground * (o.pref === 'safe' ? DF[r] : 1) + (hit || 0) * GUARDS, { k: 'walk', t: y / ground, y, d: r }); };
       if (u === n) for (const [j, label, t, id] of tele) go(j, t + hop, { k: 'tele', t, label, id });
       if (inZone(u)) go(n + 1, 0, { k: 'in', t: 0 });
       if (u < n) {
@@ -349,7 +373,7 @@ class World {
         if (p[2] !== 646 || S.m === 646 || o.hearth?.m === 646) for (const [j, i] of g.link[u]) { const l = this.links[i]; if (avoid.has('l' + i) || (o.noShip && l[5]) || (o.noPortal && l[2] === 'portal')) continue; go(j, l[4] + l[5] + hop, { k: 'link', t: l[4] + l[5], i }); }
         for (const [j, y, d] of g.walk[u]) walkTo(j, y, d);
       }
-      for (const [j, y] of xw[u] || []) walkTo(j, y, 0);
+      for (const [j, y, d, hit] of xw[u] || []) walkTo(j, y, d, hit);
       const onGraph = graphed(p), fly = M[2] && this.canFly(...a, o);
       if (!onGraph || fly) {
         const r = reg(u), F = fly ? M[2] : ground, f = fly ? 1.05 : 1.35, take = fly ? 4 : 0;
@@ -357,6 +381,9 @@ class World {
         for (const j of this.byRegion[r] || []) each(j);
         for (const j of free) if (reg(j) === r) each(j);
       }
+    }
+    const T = cost[n + 1], use = pass ? [] : more.filter(([i, j, t]) => i === n ? t * 1.25 + 20 < Math.min(cost[j], T) : cost[j] + t * 1.25 + 20 < T); if (!use.length) break;
+    for (const q of use) q[3]();
     }
     if (!isFinite(cost[n + 1]) || cost[n + 1] >= 1e5) return null;
     const chain = []; for (let u = n + 1; u !== n; u = prev[u]) chain.push([prev[u], u, via[u]]); chain.reverse();
@@ -380,6 +407,7 @@ class World {
     return { steps: kept, time: steps.reduce((t, s) => t + s.t, 0) };
   }
   hostile(p, side) { return !!(p && p.k === 'c' && (side === 'a' ? /Orgrimmar|Undercity|Thunder Bluff|Silvermoon|Two Moons|Dazar|Warspear/ : /Stormwind|Ironforge|Darnassus|Exodar|Seven Stars|Boralus|Stormshield|Bel'ameth/).test(p.name) && !(this.v === 'retail' && p.m === 0 && /Silvermoon/.test(p.name))); }
+  guards(s) { return s.foes ? `Goes close to ${s.foes.map(f => f.name).join(' and ')}, ${s.foes.length > 1 ? 'enemy towns' : `${s.foes[0].who === 'Horde' ? 'a Horde' : 'an Alliance'} town`}. Guards there will attack you.` : ''; }
   describe(s, next, last, mount) {
     // [what to do, detail, id to pass in `avoid`, short name]
     const tz = s.to.z >= 0 ? s.to.z : this.zoneAt(s.to.m, s.to.x, s.to.y), to = this.label(s.to), at = this.coords(s.to.m, s.to.x, s.to.y, tz), zn = this.zoneName(s.to.m, s.to.x, s.to.y, tz), spot = at ? `${zn} ${at}` : zn, V = s.k === 'walk' ? (MOUNTS[mount][1] > 7 ? 'Ride' : 'Run') : VERB[s.k];

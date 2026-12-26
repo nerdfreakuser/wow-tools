@@ -68,7 +68,7 @@ function RP:DrawMap()
             end
         end
         local gap, markers = 9 / scale / width * g.width, used -- yards between dots, 9 pixels apart on screen
-        for _ = 1, 6 do -- zoomed far in on a long route there can be too many: space them wider, so the end isn't lost
+        for _ = 1, 16 do -- zoomed far in on a long route there can be too many: space them wider, so the end isn't lost
             used = markers
             self:DrawPath(g, scale, gap)
             if used < MAX_DOTS then break end

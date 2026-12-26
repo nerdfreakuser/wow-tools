@@ -217,13 +217,15 @@ end
 -- zoomed far in on a long route: the destination and the end of the line are still drawn
 do
     local was, land, map = RP.journey, W.land, W.map
-    W.land, W.map, W.scale = 0, 77, 12
+    W.land, W.map = 0, 77
+    for _, zoom in ipairs({ 12, 100 }) do W.scale = zoom
     RP:StartJourney(RP:ReadJourney(sealed("V," .. GAME .. ",a,A,B,5;S,walk,900,Ride to B,;P,0,0,0,9000,0,0,9000,-9000,0;I,3,Go,")))
     put({ n = 0, w = 0, land = 0 }); tick(0.2); for _, t in ipairs(textures) do t.shown = false end; RP:DrawMap()
     local marker, finish = false, false
     for _, t in ipairs(textures) do if t.shown and t.y and t.color == "0.75,0.12,0.06" then marker = t end end
     for _, t in ipairs(textures) do if marker and t.shown and t.color == "1,0.86,0.4" and math.abs(t.x - marker.x) + math.abs(t.y - marker.y) < 8 then finish = true end end
     check("destination marker drawn when zoomed in", marker); check("line reaches the end when zoomed in", finish)
+    end
     W.land, W.map, W.scale = land, map, nil; RP:StartJourney(was); put(onPath(0.6)); for _ = 1, 3 do tick(0.2) end
 end
 -- secret values, dungeons, dying facing

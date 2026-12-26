@@ -34,8 +34,12 @@ class Ground {
     return b;
   }
   // pts: world points the planner chose. The path stays near that line, because it already avoids enemy towns, but need not touch each one.
-  path(pts) { return this.route(pts, 110) || this.route(pts, 420); }
-  route(pts, pad) {
+  // foes: enemy towns [{ name, x, y, r, R }]. The path bends round them where it can; path.foes lists those it still comes close to.
+  path(pts, foes = []) {
+    const ends = [pts[0], pts[pts.length - 1]], shun = foes.filter(f => !ends.some(p => Math.hypot(p[0] - f.x, p[1] - f.y) < f.R)), p = this.route(pts, 110, shun) || this.route(pts, 420, shun);
+    if (p) p.foes = foes.map(f => [f, p.run.findIndex(q => Math.hypot(q.x - f.x, q.y - f.y) < f.r)]).filter(q => q[1] >= 0); return p;
+  }
+  route(pts, pad, foes = []) {
     const A = this.snap(...pts[0]), B = this.snap(...pts[pts.length - 1]); if (!A || !B) return null;
     const line = pts.map(p => this.at(...p)) , all = [...line, A, B];
     const r0 = Math.max(0, Math.min(...all.map(p => p[0])) - pad), r1 = Math.min(this.h - 1, Math.max(...all.map(p => p[0])) + pad), c0 = Math.max(0, Math.min(...all.map(p => p[1])) - pad), c1 = Math.min(this.w - 1, Math.max(...all.map(p => p[1])) + pad);
@@ -44,6 +48,10 @@ class Ground {
     for (let i = 0; i < far.length; i++) { const r = (Math.floor(i / BW) << 3) + 4 + r0, c = (i % BW << 3) + 4 + c0; let d = 1e9;
       for (let k = 0; k < line.length; k++) { const p = line[k], q = line[Math.min(k + 1, line.length - 1)], vr = q[0] - p[0], vc = q[1] - p[1], L = vr * vr + vc * vc, t = L ? Math.max(0, Math.min(1, ((r - p[0]) * vr + (c - p[1]) * vc) / L)) : 0; d = Math.min(d, Math.hypot(p[0] + vr * t - r, p[1] + vc * t - c)); }
       far[i] = 1 + Math.max(0, d - 45) / 60; }
+    let fo = null; // extra cost near enemy towns, per cell
+    for (const f of foes) { const [r, c] = this.at(f.x, f.y), n = Math.ceil(f.R / this.cell); if (r + n < r0 || r - n > r1 || c + n < c0 || c - n > c1) continue; fo ||= new Float32Array(N).fill(1);
+      for (let i = Math.max(r0, r - n); i <= Math.min(r1, r + n); i++) for (let j = Math.max(c0, c - n); j <= Math.min(c1, c + n); j++) { const d = Math.hypot(i - r, j - c) / n; if (d < 1) { const q = (i - r0) * W + j - c0; fo[q] = Math.max(fo[q], 2 + 10 * (1 - d)); } } }
+    const mul = fo && ((r, c) => fo[(r - r0) * W + c - c0] || 1);
     const heap = [], key = [], push = (i, f) => { let k = heap.length; heap.push(i); key.push(f); while (k) { const p = k - 1 >> 1; if (key[p] <= f) break; heap[k] = heap[p]; key[k] = key[p]; k = p; } heap[k] = i; key[k] = f; };
     const pop = () => { const top = heap[0], i = heap.pop(), f = key.pop(), n = heap.length; if (n) { let k = 0; for (;;) { let c = 2 * k + 1; if (c >= n) break; if (c + 1 < n && key[c + 1] < key[c]) c++; if (key[c] >= f) break; heap[k] = heap[c]; key[k] = key[c]; k = c; } heap[k] = i; key[k] = f; } return top; };
     const s = (A[0] - r0) * W + A[1] - c0, e = (B[0] - r0) * W + B[1] - c0, h = i => Math.hypot((i / W | 0) - (B[0] - r0), i % W - (B[1] - c0)), done = new Uint8Array(N); cost[s] = 0; push(s, 0);
@@ -54,22 +62,22 @@ class Ground {
         const v = g[(R + r0) * w + C + c0]; if (!v) continue; const n = R * W + C; if (done[n]) continue;
         if (dr && dc && (!g[(r + r0) * w + C + c0] || !g[(R + r0) * w + c + c0])) continue; // no squeezing between corners
         let k = COST[v]; if (v === 2) { const j = (R + r0) * w + C + c0; if (!g[j - 1] || !g[j + 1] || !g[j - w] || !g[j + w]) k += .5; }
-        const x = cost[u] + (dr && dc ? 1.41421 : 1) * k * far[(R >> 3) * BW + (C >> 3)]; if (x < cost[n]) { cost[n] = x; prev[n] = u; push(n, x + h(n)); }
+        const x = cost[u] + (dr && dc ? 1.41421 : 1) * k * far[(R >> 3) * BW + (C >> 3)] * (fo ? fo[n] : 1); if (x < cost[n]) { cost[n] = x; prev[n] = u; push(n, x + h(n)); }
       }
     }
     if (!isFinite(cost[e])) return null;
     let cells = []; for (let u = e; u >= 0; u = prev[u]) cells.push([(u / W | 0) + r0, u % W + c0]); cells.reverse();
-    const f = this.finish(this.pull(cells)), e0 = pts[0], e1 = pts[pts.length - 1], z = f.pts;
+    const f = this.finish(this.pull(cells, mul)), e0 = pts[0], e1 = pts[pts.length - 1], z = f.pts;
     f.off = Math.hypot(z[0][0] - e0[0], z[0][1] - e0[1]) + Math.hypot(z[z.length - 1][0] - e1[0], z[z.length - 1][1] - e1[1]); return f;
   }
   // walking distance between two points, with swimming counted as slower, and long swims as something to avoid; null if this ground can't tell
-  yards(a, b) { const p = this.path([a, b]); if (p && this.m > 1 && this.m !== 2991 && p.swim > 900) return null; /* nobody swims round Northrend */ return p && p.off < 130 ? p.yards + p.swim * .5 + Math.max(0, p.swim - 150) * 2 + p.off : null; }
+  yards(a, b, foes) { const p = this.path([a, b], foes); this.last = p; this.hits = p ? p.foes.length : 0; if (p && this.m > 1 && this.m !== 2991 && p.swim > 900) return null; /* nobody swims round Northrend */ return p && p.off < 130 ? p.yards + p.swim * .5 + Math.max(0, p.swim - 150) * 2 + p.off : null; }
   // straighten the zigzag of grid steps across open ground, without leaving a road or cutting a corner
-  walkLine(a, b) { const n = Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])) * 2; let s = 0; for (let i = 1; i <= n; i++) { const v = this.get(Math.round(a[0] + (b[0] - a[0]) * i / n), Math.round(a[1] + (b[1] - a[1]) * i / n)); if (!v) return Infinity; s += COST[v]; } return n ? s / n * Math.hypot(a[0] - b[0], a[1] - b[1]) : 0; }
-  pull(c) {
-    const acc = [0]; for (let i = 1; i < c.length; i++) acc.push(acc[i - 1] + hyp(c[i], c[i - 1]) * COST[this.get(...c[i])]);
+  walkLine(a, b, mul) { const n = Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])) * 2; let s = 0; for (let i = 1; i <= n; i++) { const r = Math.round(a[0] + (b[0] - a[0]) * i / n), c = Math.round(a[1] + (b[1] - a[1]) * i / n), v = this.get(r, c); if (!v) return Infinity; s += COST[v] * (mul ? mul(r, c) : 1); } return n ? s / n * Math.hypot(a[0] - b[0], a[1] - b[1]) : 0; }
+  pull(c, mul) {
+    const acc = [0]; for (let i = 1; i < c.length; i++) acc.push(acc[i - 1] + hyp(c[i], c[i - 1]) * COST[this.get(...c[i])] * (mul ? mul(...c[i]) : 1));
     const out = [c[0]]; let i = 0;
-    while (i < c.length - 1) { let j = i + 1; for (const step of [96, 48, 24, 12, 6, 3, 2]) { const k = Math.min(c.length - 1, i + step); if (k > j && this.walkLine(c[i], c[k]) <= (acc[k] - acc[i]) * 1.015) { j = k; break; } } out.push(c[j]); i = j; }
+    while (i < c.length - 1) { let j = i + 1; for (const step of [96, 48, 24, 12, 6, 3, 2]) { const k = Math.min(c.length - 1, i + step); if (k > j && this.walkLine(c[i], c[k], mul) <= (acc[k] - acc[i]) * 1.015) { j = k; break; } } out.push(c[j]); i = j; }
     return out;
   }
   finish(c) {
@@ -118,16 +126,21 @@ Ground.NEW = NEW;
 Object.defineProperties(Ground, { LANDS: { get: () => root.Planner.LANDS }, FILES: { get: () => [...new Set(Object.values(root.Planner.LANDS).flat())] } });
 // Gives each walking step its true path, length, time and directions. g: map id -> Ground
 Ground.refine = (W, routes, g, o) => {
+  // enemy towns a walk comes close to. The one the trip starts in is no news.
+  const guards = (r, s, l) => { const z = r.steps[0].from; l = l.filter(f => Math.hypot(f.x - z.x, f.y - z.y) > f.r + 150 || f.m !== z.m); if (l.length) s.foes = [...new Map(l.map(f => [f.name, f])).values()]; return l; };
   for (const r of routes) r.steps.forEach((s, i) => {
-    const f = W.landOf(s.from.m, s.from.x, s.from.y), G = g[f]; if (s.k !== 'walk' || !G || s.real || f !== W.landOf(s.to.m, s.to.x, s.to.y) || W.sky(s.from.m, s.from.x, s.from.y) || W.sky(s.to.m, s.to.x, s.to.y)) return; // Dalaran's streets are not on the ground map
+    const f = W.landOf(s.from.m, s.from.x, s.from.y), G = g[f], foes = s.k === 'walk' && s.from.side ? W.foesOn(f, s.from.side) : [];
+    guards(r, s, foes.filter(q => s.path.some((p, k) => k && (a => { const X = p.x - a.x, Y = p.y - a.y, L = X * X + Y * Y, t = L ? Math.max(0, Math.min(1, ((q.x - a.x) * X + (q.y - a.y) * Y) / L)) : 0; return Math.hypot(a.x + X * t - q.x, a.y + Y * t - q.y) < q.r; })(s.path[k - 1])))); // until the real path is known
+    if (s.k !== 'walk' || !G || s.real || f !== W.landOf(s.to.m, s.to.x, s.to.y) || W.sky(s.from.m, s.from.x, s.from.y) || W.sky(s.to.m, s.to.x, s.to.y)) return; // Dalaran's streets are not on the ground map
     if (G.m === 1 && [s.from, s.to].every(p => W.label(p).includes('Thunder Bluff'))) return; // on top of the mesa: not on the ground map
-    const pts = s.path.map(q => [q.x, q.y]); let p = G.path(pts), gap = 0;
+    const pts = s.path.map(q => [q.x, q.y]); let p = G.path(pts, foes), gap = 0; const far = () => s.y > 300 && p.yards > s.y * 2 + 600; if (p && far()) p = G.path(pts);
     // the end is out of the ground map's reach (a door inside a cliff): real path to the stop before it, then the rest as the crow flies
-    if (!p && pts.length > 2 && (p = G.path(pts.slice(0, -1)))) gap = hyp(pts[pts.length - 1], pts[pts.length - 2]);
-    if (!p || s.y > 300 && p.yards > s.y * 2 + 600) return; // the ground map has a gap here: keep the estimate
+    if (!p && pts.length > 2 && (p = G.path(pts.slice(0, -1), foes))) gap = hyp(pts[pts.length - 1], pts[pts.length - 2]);
+    if (!p || far()) return; // the ground map has a gap here: keep the estimate
     const last = i === r.steps.length - 1 && s.to.kind === 'g', goal = last ? s.to.name : W.label(s.to), near = s.path[s.path.length - 2], to = gap ? W.label(near) : goal, t = Math.max(5, (p.yards - p.swim) / o.speed + p.swim / SWIM + gap * 1.35 / o.speed);
     const says = G.directions(p, { level: o.level, from: W.label(s.from), to, skip: to }); if (gap && !says.length) return; // already at the stop before it: nothing to draw, so keep the estimate
-    r.time += t - s.t; s.t = t; s.y = p.yards + gap * 1.35; s.real = p; p.steps = says;
+    r.time += t - s.t; s.t = t; s.y = p.yards + gap * 1.35; s.real = p; p.steps = says; delete s.foes;
+    const hit = guards(r, s, (p.foes || []).map(q => q[0])); for (const [q, at] of p.foes || []) if (hit.includes(q)) { const d = says.find(d => at <= d.to); if (d) { d.foe = `goes close to ${q.name} (${q.who} guards)`; d.warn = [d.warn, d.foe].filter(Boolean).join('; '); } }
     if (gap) p.steps[p.steps.length - 1].text += ` ${goal} is about ${round(gap)} yards further ${COMPASS[(Math.round(Math.atan2(s.to.y - near.y, s.to.x - near.x) / (Math.PI / 4)) + 8) % 8]}.`;
     // Thunder Bluff sits on top of its lifts, which the ground map can't show
     const tb = 'Thunder Bluff', first = p.steps[0], end = p.steps[p.steps.length - 1]; if (G.m === 1 && p.off > 25 && first) { const A = W.nameOf && W.label(s.from).includes(tb), B = to.includes(tb); if (A && !B) first.text = 'Take a lift down from ' + tb + '. ' + first.text; if (B && !A) end.text += ' Take a lift up.'; }
@@ -135,7 +148,7 @@ Ground.refine = (W, routes, g, o) => {
     const cz = s.from.z === s.to.z && W.zones[s.to.z], city = cz && W.places.some(q => q.k === 'c' && q.name === cz[0]) ? s.to.z : -1;
     for (const d of p.steps) { const in_ = city >= 0 && W.coords(G.m, d.x, d.y, city), z = in_ ? city : W.zones.findIndex(q => q[0] === d.zone && q[1] === G.m), c = z < 0 ? '' : W.coords(G.m, d.x, d.y, z); d.at = c ? `${in_ ? cz[0] : d.zone} ${c}` : ''; }
   });
-  if (o.pref === 'fast' && routes.length > 1) routes.sort((a, b) => a.time - b.time);
+  if (o.pref === 'fast' && routes.length > 1) { const w = r => r.time + r.steps.reduce((n, s) => n + (s.foes ? s.foes.length : 0), 0) * 240; routes.sort((a, b) => w(a) - w(b)); } // a slightly quicker way through an enemy town is not better
   // two choices that turned out to be the same walk become one
   const same = (a, b) => a.steps.length === b.steps.length && a.steps.every((s, i) => { const t = b.steps[i]; return s.k === t.k && s.to.i === t.to.i && Math.abs(s.t - t.t) < 20 + s.t * .06; });
   for (let i = routes.length - 1; i > 0; i--) if (routes.slice(0, i).some(q => same(q, routes[i]))) routes.splice(i, 1);

@@ -4,7 +4,8 @@ const TABS = [
   { page: 'index.html', name: 'Route planner' },
   { page: 'herbs.html', name: 'Herb guide' },
   { page: 'addon.html', name: 'In-game addon' },
-  { page: 'skill.html', name: 'Claude skill' }
+  { page: 'skill.html', name: 'Claude skill' },
+  { page: 'soon.html', name: 'Coming Soon' }
 ];
 {
   const here = location.pathname.split('/').pop() || 'index.html', nav = document.createElement('nav');

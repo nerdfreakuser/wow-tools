@@ -78,10 +78,12 @@ function RP:StartJourney(journey, step, along)
     self.said, self.arrived, self.off, self.hold, self.fresh = nil, nil, nil, nil, true
     self.db.code = journey.code
     self:SaveSpot()
+    if self.CloseWhy then self:CloseWhy() end
     self:Changed()
 end
 
 function RP:StopJourney()
+    if self.CloseWhy then self:CloseWhy() end
     self.journey, self.goal, self.arrived = nil, nil, nil
     self.db.code, self.db.step, self.db.along = nil, nil, nil
     self:Changed()
@@ -304,7 +306,14 @@ function RP:Now()
         local k = self:SayIndex(step)
         local say = k and step.says[k]
         now.text = say and say.text or step.detail
-        now.warn = say and say.warn
+        -- one short line; the reasons open in their own window (UI/Why.lua)
+        local here = say and say.warn
+        if here or step.danger then
+            now.warn = step.danger or "Danger on this stretch"
+            now.why = {}
+            for _, r in ipairs(step.reasons or {}) do now.why[#now.why + 1] = r end
+            if here then now.why[#now.why + 1] = "On this stretch: " .. here .. "." end
+        end
         now.left = max(0, (say and say.at or step.length) - self.along)
         if goal.off then
             now.off = true

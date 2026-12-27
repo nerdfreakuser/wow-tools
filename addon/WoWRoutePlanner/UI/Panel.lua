@@ -89,6 +89,19 @@ function RP:CreatePanel()
     panel.title = text(14, 1, 0.82, 0.4)
     panel.body = text(13, 0.97, 0.93, 0.84)
     panel.warn = text(12, 1, 0.5, 0.35)
+    -- the warning is short; a click on it opens the reasons
+    panel.why = CreateFrame("Button", nil, panel)
+    panel.why:SetAllPoints(panel.warn)
+    local glow = panel.why:CreateTexture(nil, "HIGHLIGHT")
+    glow:SetAllPoints()
+    glow:SetColorTexture(1, 0.5, 0.35, 0.18)
+    panel.why:SetScript("OnClick", function() RP:Try("why", RP.ToggleWhy, RP) end)
+    panel.why:SetScript("OnEnter", function(b)
+        GameTooltip:SetOwner(b, "ANCHOR_TOP")
+        GameTooltip:SetText("Click to see why")
+        GameTooltip:Show()
+    end)
+    panel.why:SetScript("OnLeave", GameTooltip_Hide)
     panel.next = text(12, 0.72, 0.66, 0.56)
     for _, fs in ipairs({ panel.title, panel.body, panel.warn, panel.next }) do fs:SetWidth(WIDTH - SIDE - PAD) end
 
@@ -145,7 +158,8 @@ function RP:UpdatePanel()
     local body = now.text or ""
     if now.note then body = "|cff9fd0ff" .. now.note .. "|r" .. (body ~= "" and "\n" .. body or "") end
     panel.body:SetText(body)
-    panel.warn:SetText(now.warn or "")
+    panel.warn:SetText(now.warn and now.warn .. " |cffffd166[why?]|r" or "")
+    panel.why:SetShown(now.warn ~= nil)
     local foot = {}
     if now.next then foot[1] = "Then: " .. now.next end
     if now.count then foot[#foot + 1] = string.format("%s, about %d min left", now.count, now.minutes) end

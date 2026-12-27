@@ -35,6 +35,7 @@ function forAddon(W, r, ts, o) {
   const place = (k, p) => rec.push([k, p.m, Math.round(p.x), Math.round(p.y)]);
   r.steps.forEach((s, i) => {
     rec.push(['S', s.k, Math.round(s.t), enc(ts[i][0]), enc([ts[i][1], road(s, o.level), s.foes && W.guards(s)].filter(Boolean).join('. '))]);
+    const why = W.dangers(s, o.level); if (why) rec.push(['W', enc(ts[i][1]), ...why.map(enc)]); // the detail without its warnings, a headline, then the reasons. Addons before 1.2 skip this
     if (s.k !== 'walk' && s.k !== 'fly') { if (s.k !== 'tele') place('A', s.from); return place('B', s.to); }
     const [pts, says] = walk(s), f = ['P', s.from.m]; let x = 0, y = 0;
     for (const p of pts) { const X = Math.round(p[0]), Y = Math.round(p[1]); f.push(X - x, Y - y); x = X; y = Y; }
@@ -56,7 +57,7 @@ function forTomTom(W, r, ts, level) {
     if (s.k !== 'walk' && s.k !== 'fly') return add(s.from.m, s.from.x, s.from.y, null, dot(ts[i][0]));
     // extra points on the long bends, so the arrow doesn't aim through a hill
     const [pts, says] = walk(s), keep = says.map(q => q[0]), k = thin(pts, [0, ...keep, pts.length - 1], 60).slice(1); let j = 0;
-    for (const q of k) { while (j < says.length - 1 && says[j][0] < q) j++; const t = says[j]?.[1] ? says[j][1] + (says[j][3] ? ` Careful: ${says[j][3]}.` : '') + (q === k[0] && road(s, level) ? ` ${road(s, level)}.` : '') : dot(ts[i][0]); const same = says[j]?.[1] ?? t; if (!q || l.text !== same || l.step !== i) n++; l.text = same; l.step = i; add(s.from.m, pts[q][0], pts[q][1], s.real?.steps[j]?.zone, t, n); }
+    for (const q of k) { while (j < says.length - 1 && says[j][0] < q) j++; const t = says[j]?.[1] ? says[j][1] + (says[j][3] ? ` Careful: ${says[j][3]}.` : '') + (q === k[0] && road(s, level) ? ` ${road(s, level)}.` : '') + (q === k[0] && W.timbermaw(s) ? ' Timbermaw Hold furbolgs attack until you are Unfriendly.' : '') : dot(ts[i][0]); const same = says[j]?.[1] ?? t; if (!q || l.text !== same || l.step !== i) n++; l.text = same; l.step = i; add(s.from.m, pts[q][0], pts[q][1], s.real?.steps[j]?.zone, t, n); }
   });
   return l.map(p => `/way ${p.at} ${p.text}`).reverse().join('\n');
 }

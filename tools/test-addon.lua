@@ -228,6 +228,27 @@ do
     end
     W.land, W.map, W.scale = land, map, nil; RP:StartJourney(was); put(onPath(0.6)); for _ = 1, 3 do tick(0.2) end
 end
+-- a danger warning is one short line, and a click opens the reasons in a window that closes
+do
+    local was = RP.journey
+    local function danger(extra, warn)
+        RP:StartJourney(RP:ReadJourney(sealed("V," .. GAME .. ",a,A,B,5;S,walk,60,Ride to B,Long detail. Very dangerous road at level 20" .. extra .. ";P,0,0,0,900,0;I,2,Head north,"  .. warn)))
+        put({ n = 0, w = 0, land = 0 }); tick(0.2)
+    end
+    local button; for _, f in ipairs(frames) do if f.kind == "Button" and f.scripts.OnEnter then GameTooltip.text = nil; f.scripts.OnEnter(f); if GameTooltip.text == "Click to see why" then button = f end end end
+    check("the warning can be clicked", button ~= nil)
+    danger(";W,Long detail,Very dangerous road,Because one,Because two", "X is a level 52 area")
+    local now = RP:Now()
+    check("short warning", now.warn == "Very dangerous road" and button.shown, now.warn)
+    check("nothing long in the panel", not (now.text .. now.warn):find("Because") and RP.journey.steps[1].detail == "Long detail")
+    button.scripts.OnClick(button); local w = WoWRoutePlannerWhy
+    check("reasons open", w and w.shown and w.body.text:find("Because one", 1, true) and w.body.text:find("Because two", 1, true) and w.body.text:find("level 52", 1, true))
+    button.scripts.OnClick(button); check("a second click closes it", not w.shown)
+    button.scripts.OnClick(button); RP:StartJourney(RP.journey); check("a new trip closes it", not w.shown)
+    danger("", "X is a level 52 area"); check("codes from before still explain", RP:Now().warn == "Danger on this stretch" and RP:Now().why[1]:find("level 52", 1, true) ~= nil and button.shown)
+    danger("", ""); check("no warning, nothing to click", RP:Now().warn == nil and not button.shown)
+    RP:StartJourney(was); put(onPath(0.6)); for _ = 1, 3 do tick(0.2) end
+end
 -- secret values, dungeons, dying facing
 issecretvalue = function(v) return v == W.n end; tick(0.2); check("copes with a hidden position", RP.goal.note ~= nil); issecretvalue = nil
 W.inside = true; tick(0.2); check("pauses in a dungeon", RP.goal.note:find("outside") ~= nil, RP.goal.note)

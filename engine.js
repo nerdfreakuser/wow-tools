@@ -338,7 +338,7 @@ class World {
     const f = this.landOf(a[2], a[3], a[4]), g = this.ground?.[f]; if (!g?.yards || f !== this.landOf(b[2], b[3], b[4])) return [est, 0, 0]; const k = `${side},${a[2]},${a[3]},${a[4]},${b[3]},${b[4]}`, M = this.memo ||= new Map();
     if (!M.has(k)) { const y = g.yards([a[3], a[4]], [b[3], b[4]], this.foesOn(f, side)); M.set(k, [y, y == null ? 0 : g.hits, y == null || !this.classic ? [0, 0] : this.roads(g.last, a[2], side), y == null || !this.classic ? 0 : g.peak(g.last, this.homeOn(f, side))]); }
     // a road matched only by the way between its ends counts when the path itself enters areas above this level, or the hard ones near the cap
-    const [y, hit, d, peak] = M.get(k); return [y ?? est, hit, d[peak >= Math.min(level + 4, 50) ? 1 : 0]];
+    const [y, hit, d, peak] = M.get(k); return [y ?? (est != null && g.apart?.([a[3], a[4]], [b[3], b[4]]) ? null : est), hit, d[peak >= Math.min(level + 4, 50) ? 1 : 0]];
   }
   near(p, k, max) {
     const a = [p[2], p[3], p[4]], l = [], f = this.landOf(...a);
@@ -372,10 +372,12 @@ class World {
     const put = (a, b, y, hit, d = 0) => { (xw[a] ||= []).push([b, y, d, hit]); (xw[b] ||= []).push([a, y, d, hit]); };
     for (const i of free) if (graphed(P(i))) {
       let l = this.near(P(i), this.groundAt(...P(i).slice(2, 5)) ? 12 : 7, 1800); if (l.length < 3) l = this.near(P(i), 5, 5000).map(([j, y]) => [j, y * (y > 2400 ? 1.2 : 1)]); if (!l.length) l = this.near(P(i), 3, 1e5);
-      // on the old continents a gap in the ground map falls back to an estimate; elsewhere it usually means a cliff or the void
-      const join = (j, est) => { const [y, hit, d] = this.walked(P(i), P(j), (P(i)[2] > 1 || !this.classic && est > 550) && this.groundAt(...P(i).slice(2, 5)) ? null : est, side, o.level); if (y != null) put(i, j, y, hit, d); };
+      // on the old continents a small gap in the ground map falls back to an estimate; a wide one, or any elsewhere, usually means a cliff or the void
+      const join = (j, est) => { const [y, hit, d] = this.walked(P(i), P(j), (P(i)[2] > 1 || est > 550) && this.groundAt(...P(i).slice(2, 5)) ? null : est, side, o.level); if (y != null) put(i, j, y, hit, d); };
       for (const [j, y] of l) if (graphed(P(j))) join(j, y);
       if (i < n + 2 && this.groundAt(...P(i).slice(2, 5))) for (const [j, y] of this.near(P(i), 20, 3000)) if (graphed(P(j)) && !l.some(q => q[0] === j)) more.push([i, j, y / 1.35 / ground, () => join(j, y)]);
+      // a spot the old map can't reach, such as a cave or a ledge: estimate from the nearest stop that it can
+      if (this.classic && P(i)[2] < 2 && !xw[i]) { const G0 = this.groundAt(...P(i).slice(2, 5)), l = this.near(P(i), 12, 5000).filter(([j]) => graphed(P(j))); const q = l.find(([j]) => G0?.piece?.(P(j)[3], P(j)[4])?.[1] > 2000) || l[0]; if (q) put(i, ...q); }
       // a dungeon door inside a cliff, with no real path from anywhere: estimate from the nearest stop
       if (!this.classic && P(i)[2] < 2 && !xw[i] && (i === n ? S : i === n + 1 ? G : {}).k === 'd') for (const [j, y] of this.near(P(i), 1, 1700)) if (graphed(P(j))) put(i, j, y);
       // Argus is broken ground that the map can't follow everywhere, and a zone's pin is only its middle: estimate those too
@@ -437,6 +439,21 @@ class World {
     return { steps: kept, time: steps.reduce((t, s) => t + s.t, 0) };
   }
   hostile(p, side) { return !!(p && p.k === 'c' && (side === 'a' ? /Orgrimmar|Undercity|Thunder Bluff|Silvermoon|Two Moons|Dazar|Warspear/ : /Stormwind|Ironforge|Darnassus|Exodar|Seven Stars|Boralus|Stormshield|Bel'ameth/).test(p.name) && !(this.v === 'retail' && p.m === 0 && /Silvermoon/.test(p.name))); }
+  // the furbolg tunnel that joins Felwood, Moonglade and Winterspring. From Cataclysm on (Mists, Retail) everyone starts Unfriendly, and they leave you alone
+  timbermaw(s) { return this.classic && s.k === 'walk' && s.from.m === 1 && !!s.real?.run.some(q => Math.hypot(q.x - 7010, q.y + 2130) < 100); }
+  furbolgs(s) { return this.timbermaw(s) ? 'Goes through Timbermaw Hold. The furbolgs in the tunnel attack you until you are Unfriendly with them, and new characters start out Hostile. You can fight your way through, run it with protective spells up, or raise your reputation first by killing Deadwood furbolgs in Felwood or Winterfall furbolgs in Winterspring.' : ''; }
+  // why a step is dangerous, for the addon: [headline, reason, reason...] or null
+  dangers(s, level) {
+    const out = [], low = []; if (s.d >= 2 && level) {
+      const by = {}, home = this.homeOn(this.landOf(s.from.m, s.from.x, s.from.y), s.from.side);
+      s.real?.run.forEach((q, i, run) => { if (!i || !q.a || q.a[2] < level + 4 || home(q)) return; const e = by[q.a[0]] ||= [q.a[0], q.a[2], 0]; e[2] += q.d - run[i - 1].d; });
+      low.push(...Object.values(by).filter(e => e[2] >= 40).sort((a, b) => b[1] - a[1]).slice(0, 3));
+      if (low.length) out.push(`You are level ${level}, and this road crosses areas meant for higher levels: ${low.map(e => `${e[0]} (level ${e[1]})`).join(', ')}. Creatures there notice you from further away and hit much harder. Stay on the road, don't stop, and go around anything close to it.`);
+    }
+    const t = this.furbolgs(s), g = this.guards(s); if (t) out.push(t); if (g) out.push(g + ' Keep well away from the town, and ride past without stopping.');
+    if (s.d >= 2 && level && !out.length) out.push('The road data we use marks this way as risky even at your level. Expect hostile creatures close to the road.');
+    return out.length ? [s.d === 3 ? 'Very dangerous road' : s.d === 2 ? 'Risky road' : t ? 'Dangerous tunnel' : 'Enemy guards', ...out] : null;
+  }
   guards(s) { return s.foes ? `Goes close to ${s.foes.map(f => f.name).join(' and ')}, ${s.foes.length > 1 ? 'enemy towns' : `${s.foes[0].who === 'Horde' ? 'a Horde' : 'an Alliance'} town`}. Guards there will attack you.` : ''; }
   describe(s, next, last, mount) {
     // [what to do, detail, id to pass in `avoid`, short name]

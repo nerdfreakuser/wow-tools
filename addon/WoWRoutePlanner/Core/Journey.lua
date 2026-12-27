@@ -1,6 +1,7 @@
 -- Reads the line of text the website makes (journey.js there writes it).
 --   WTJ1;<checksum>;V,<version>,<a|h>,<from>,<to>,<seconds>;S,...
 -- S  a step: kind, seconds, text, detail
+-- W  why a step is dangerous: its detail without the warnings, a headline, then the reasons
 -- P  its path: land, first point, then the change to each next point (north, west)
 -- I  an instruction: the path point it ends at, text, warning
 -- A, B  where a flight, boat or portal starts and ends: land, north, west
@@ -49,6 +50,9 @@ local function build(body, journey)
             if not KINDS[f[2]] then error("unknown step", 0) end
             step = { kind = f[2], seconds = num(f[3], 0, 1e6), text = plain(f[4]), detail = plain(f[5]), says = {} }
             journey.steps[#journey.steps + 1] = step
+        elseif kind == "W" then
+            step.detail, step.danger, step.reasons = plain(f[2]), plain(f[3]), {}
+            for i = 4, #f do step.reasons[#step.reasons + 1] = plain(f[i]) end
         elseif kind == "P" then
             local land, n, w, along = num(f[2], 0), 0, 0, 0
             local pts = {}

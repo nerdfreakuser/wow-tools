@@ -89,7 +89,7 @@ def stitch(o,g,Zf):
     if tot:print('stitched cells',tot)
     return g
 # passages known to be open in the game that the models leave a small gap in: map, one side, other side
-JOIN=[(1,(2010,-760),(1480,-600)),(1,(-4650,-1834),(-4701,-1849)),(1,(-5386,-2480),(-5376,-2545)),(1,(-1270,170),(-1325,205)),(1,(-1050,-190),(-1060,-240)),(0,(1733,512),(1640,505))]
+JOIN=[(1,(2010,-760),(1480,-600)),(1,(-4650,-1834),(-4701,-1849)),(1,(-5386,-2480),(-5376,-2545)),(1,(-1270,170),(-1325,205)),(1,(-1050,-190),(-1060,-240))] # what crosses Undercity's sewers: sewers.py
 # Howling Fjord's lifts: foot, top
 LIFTS=JOIN[1:5]+[(571,(1694,-5819),(1681,-5823)),(571,(406,-6185),(423,-6181)),(571,(948,-6077),(960,-6065)),(571,(390,-3944),(402,-3956)),(571,(-127,-4677),(-27,-4627))]
 JOIN+=LIFTS[4:]
@@ -147,4 +147,5 @@ def main(m):
     j=json.dumps(dict(m=LD.game(m),x0=round(float(X),2),y0=round(float(Y),2),cell=2*U,w=w,h=h,areas=areas,spans=sp),ensure_ascii=False,separators=(',',':')).encode()
     b=gzip.compress(struct.pack('<I',len(j))+j+pk.tobytes()+lut[A].tobytes(),9,mtime=0);open(f'{OUT}{m}.bin','wb').write(b)
     print(m,'grid',g.shape,'cells',np.bincount(f,minlength=4),'areas',len(areas),'spans',len(sp),'KB',len(b)//1024)
-for m in map(int,sys.argv[1:]):main(m)
+if __name__=='__main__':
+    for m in map(int,sys.argv[1:]):main(m)

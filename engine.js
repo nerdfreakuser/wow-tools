@@ -72,6 +72,7 @@ for (const v of ['forever', 'era', 'tbc', 'wrath']) {
   NOTE[v].Uldaman = 'also has a back entrance in the east of the Badlands. Search for “Uldaman back entrance” to go there.';
 }
 for (const v in NOTE) { NOTE[v]['Dire Maul East, south hall'] = 'is down a side passage. Guides differ a little on the exact spot, so look around when you get there.'; NOTE[v].Maraudon = 'has one way in from outside. Inside the cave, the orange and the purple crystals lead to its two entrances.'; NOTE[v]["Ruins of Ahn'Qiraj"] = 'is past the Scarab Wall: keep left. The Temple is to the right.'; }
+for (const n of ['Undercity', 'Undercity sewer entrance']) NOTE.retail[n] = 'was destroyed in Battle for Azeroth. If you find it in ruins, talk to Zidormi in Tirisfal Glades to go back to how it was.';
 NOTE.retail['The Tidebound Grotto'] = "has its entrance under water, at the Wreck of Gral's Belly.";
 for (const v of ['mop', 'retail']) NOTE[v]['Throne of Thunder'] = 'is on the Isle of Thunder. This goes to your faction’s portal to the island, outside Shado-Pan Garrison.';
 const ALIAS = {
@@ -94,6 +95,7 @@ const ALIAS = {
   hfc: 'Hellfire Citadel', hoa: 'Halls of Atonement', top: 'Theater of Pain', dfc: 'Darkflame Cleft', mots: 'Mists of Tirna Scithe', nw: 'The Necrotic Wake', soa: 'Spires of Ascension', dos: 'De Other Side', eoa: 'Eye of Azshara', nl: "Neltharion's Lair", sob: 'Siege of Boralus', dht: 'Darkheart Thicket', brh: 'Black Rook Hold', hov: 'Halls of Valor', wm: 'Waycrest Manor', td: 'Tol Dagor', np: 'Nerub-ar Palace', ml: 'The MOTHERLODE!!',
   openingofthedarkportal: 'The Black Morass', escapefromdurnholde: 'Old Hillsbrad Foothills', battleformounthyjal: 'Hyjal Summit', // names from the game files, kept for old links
   icc: 'Icecrown Citadel', hfp: 'Hellfire Peninsula',
+  sewer: 'Undercity sewer entrance', sewers: 'Undercity sewer entrance', ucsewer: 'Undercity sewer entrance', ucsewers: 'Undercity sewer entrance', undercitysewers: 'Undercity sewer entrance', undercitybackdoor: 'Undercity sewer entrance', undercitybackentrance: 'Undercity sewer entrance', ucback: 'Undercity sewer entrance', ucbackdoor: 'Undercity sewer entrance',
   dorn: 'Dornogal', bora: 'Boralus', valdra: 'Valdrakken', cot: ['Caverns of Time', 'City of Threads'], lhc: "Light's Hope Chapel", brm: 'Blackrock Mountain', hyjal: ['Mount Hyjal', 'Hyjal Summit'], mounthyjal: ['Mount Hyjal', 'Hyjal Summit'], mh: 'Hyjal Summit', chillwind: 'Chillwind Camp'
 };
 // nicknames that mean something else in one version
@@ -188,7 +190,9 @@ class World {
   lands(p) { return [...new Set(p.map(q => this.landOf(...q)))].filter(f => LANDS[this.v].includes(f)); }
   // Argus: the Vindicaar hangs above the ground; only its console and the beacons join the two
   aboard(m, x, y) { return m === 1669 && SHIP.some(s => Math.hypot(s[0] - x, s[1] - y) < 200); }
-  sameLand(a, b) { if (a[0] !== b[0] || this.aboard(...a) !== this.aboard(...b)) return false; const p = this.land(...a), q = this.land(...b); return p === '0' || q === '0' || p === q; }
+  // Undercity's streets lie below the ruins: only the lifts and the sewers join the two. Also in tools/terrain/sewers.py
+  under(m, x, y) { return m === 0 && (x > 1380 && x < 1765 && y > -60 && y < 435 || x >= 1765 && x < 1800 && y > 20 && y < 110); }
+  sameLand(a, b) { if (a[0] !== b[0] || this.aboard(...a) !== this.aboard(...b) || this.under(...a) !== this.under(...b)) return false; const p = this.land(...a), q = this.land(...b); return p === '0' || q === '0' || p === q; }
   // o: level and tome (the account-wide tome is known); without a level, anyone who can fly there at all
   canFly(m, x, y, o = {}) {
     const w = WINGS[this.v]?.[m]; if (w && o.level != null && o.level < w[o.tome ? 1 : 0]) return false;
@@ -238,7 +242,7 @@ class World {
   entrances(p) { return p?.doors ? p.doors.map(n => this.places.find(q => q.k === 'd' && q.name === n)).filter(Boolean) : null; }
   // wing names in q that the place found doesn't have a door of its own for
   wingless(q, p) { return p.k !== 'd' || this.aliases(q).length ? [] : norm(q).split(' ').filter(w => WING.has(w) && !(' ' + p.n + ' ').includes(' ' + w + ' ')); }
-  note(p) { const t = p?.k === 'd' && Object.hasOwn(NOTE[this.v], p.name) && NOTE[this.v][p.name]; return t ? `${p.name} ${t}` : ''; }
+  note(p) { const t = 'dct'.includes(p?.k || '-') && Object.hasOwn(NOTE[this.v], p.name) && NOTE[this.v][p.name]; return t ? `${p.name} ${t}` : ''; }
   // why there is no route, where the reason is known
   why(a, b, side) {
     if (this.v === 'retail' && side === 'h') for (const p of [b, a]) if (p?.m === 530 && this.region(530, p.x, p.y) === '530a') return 'I know of no way for Horde players to get to or from the Azuremyst Isles.';
@@ -305,7 +309,7 @@ class World {
   }
   foesOn(land, side) { const c = (this.foeL ||= {}); return c[land + side] ||= this.foes(side).filter(f => f.land === land); }
   nameOf(i, city, side) {
-    const p = this.pts[i]; if (this.aboard(p[2], p[3], p[4])) return 'the Vindicaar'; if (!city && p[1] === 'f') return p[0];
+    const p = this.pts[i]; if (this.aboard(p[2], p[3], p[4])) return 'the Vindicaar'; if (!city && p[1] === 'f') return p[0]; if (p[1] === 'l' && /^Undercity sewer|^Ruins of Lordaeron$/.test(p[0])) return p[0];
     let b = null, d = 900; for (const q of this.places) if (q.m === p[2] && (q.k === 'c' || (!city && q.k === 't' && p[1] !== 'l'))) { const e = Math.hypot(q.x - p[3], q.y - p[4]); if (e < d && !(e > 250 && side && !'n'.includes(this.townOf(q)) && this.townOf(q) !== side)) { d = e; b = q; } }
     return b ? b.name : this.zoneName(p[2], p[3], p[4], p[6]);
   }
@@ -403,7 +407,7 @@ class World {
       const onGraph = graphed(p), fly = M[2] && this.canFly(...a, o);
       if (!onGraph || fly) {
         const r = reg(u), F = fly ? M[2] : ground, f = fly ? 1.05 : 1.35, take = fly ? 4 : 0;
-        const each = j => { if (j === u) return; const q = P(j), d = Math.hypot(q[3] - p[3], q[4] - p[4]), up = fly && (d > 150 || G.air && j === n + 1 || S.air && u === n); if (G.air && j === n + 1 && !up || this.aboard(...a) !== this.aboard(q[2], q[3], q[4])) return; if (!fly && p[2] < 2 && !this.sameLand(a, q.slice(2, 5))) return; if (!up && (onGraph || graphed(q) || sky(p) !== sky(q))) return; const t = d * f / F + (up || d > 150 ? take : 0); go(j, t, { k: up ? 'fly' : 'walk', t, y: d * f, d: 0 }); };
+        const each = j => { if (j === u) return; const q = P(j), d = Math.hypot(q[3] - p[3], q[4] - p[4]), up = fly && (d > 150 || G.air && j === n + 1 || S.air && u === n); if (G.air && j === n + 1 && !up || this.aboard(...a) !== this.aboard(q[2], q[3], q[4]) || this.under(...a) !== this.under(q[2], q[3], q[4])) return; if (!fly && p[2] < 2 && !this.sameLand(a, q.slice(2, 5))) return; if (!up && (onGraph || graphed(q) || sky(p) !== sky(q))) return; const t = d * f / F + (up || d > 150 ? take : 0); go(j, t, { k: up ? 'fly' : 'walk', t, y: d * f, d: 0 }); };
         for (const j of this.byRegion[r] || []) each(j);
         for (const j of free) if (reg(j) === r) each(j);
       }
@@ -441,7 +445,7 @@ class World {
     if (s.k === 'walk' || s.k === 'fly') {
       const nx = next && { taxi: 'the flight master', boat: 'the dock', zeppelin: 'the zeppelin tower', airship: 'the airship', portal: 'the portal', passage: 'the passage', tram: 'the Deeprun Tram', lift: 'the lift' }[next.k], ship = nx && this.aboard(s.to.m, s.to.x, s.to.y);
       const via = [...new Set(s.via.filter(v => !s.real || s.real.pts.some((p, i, a) => { const q = a[i + 1] || p, X = q[0] - p[0], Y = q[1] - p[1], L = X * X + Y * Y, t = L ? Math.max(0, Math.min(1, ((v.x - p[0]) * X + (v.y - p[1]) * Y) / L)) : 0; return Math.hypot(v.x - p[0] - t * X, v.y - p[1] - t * Y) < 160; })).map(v => this.label(v)))].filter(n => ![to, this.label(s.from)].some(o => bare(o) === bare(n))).slice(0, 4);
-      return [last && s.to.kind === 'g' ? `${V} to ${s.to.name}` : ship ? `${V} to the ${/Console/.test(next.hint) ? 'Navigation Console' : 'portal'} on the Vindicaar` : nx && /^Use the Lightforged Beacon at/.test(next.hint || '') ? `${V} to the Lightforged Beacon at ${this.pts[s.to.i][0]}` : nx ? `${V} to ${nx} ${s.to.kind === 'x' ? '' : 'in ' + this.nameOf(s.to.i, s.to.kind === 'l', s.to.side)}`.trim() : `${V} to ${to}`, (at ? `${spot} on the map` : spot) + (via.length ? `, by way of ${via.join(', ')}` : '') + (last && s.to.in ? `. That is the way in; the dungeon’s portal is about ${Math.max(10, Math.round(Math.hypot(s.to.in[0] - s.to.x, s.to.in[1] - s.to.y) / 10) * 10)} yards further inside` : ''), null];
+      return [last && s.to.kind === 'g' ? `${V} to ${s.to.name}` : ship ? `${V} to the ${/Console/.test(next.hint) ? 'Navigation Console' : 'portal'} on the Vindicaar` : nx && /^Use the Lightforged Beacon at/.test(next.hint || '') ? `${V} to the Lightforged Beacon at ${this.pts[s.to.i][0]}` : nx && /sewer/.test(this.pts[s.to.i]?.[0]) ? `${V} to the ${this.pts[s.to.i][0]}` : nx ? `${V} to ${nx} ${s.to.kind === 'x' ? '' : 'in ' + this.nameOf(s.to.i, s.to.kind === 'l', s.to.side)}`.trim() : `${V} to ${to}`, (at ? `${spot} on the map` : spot) + (via.length ? `, by way of ${via.join(', ')}` : '') + (last && s.to.in ? `. That is the way in; the dungeon’s portal is about ${Math.max(10, Math.round(Math.hypot(s.to.in[0] - s.to.x, s.to.in[1] - s.to.y) / 10) * 10)} yards further inside` : ''), null];
     }
     if (s.k === 'tele') return [`Use ${s.label === 'Mage teleport' ? 'Teleport: ' + s.to.name : s.label}`, `Takes you to ${s.to.name}`, s.tid ? 't' + s.tid : null, s.label === 'Mage teleport' ? 'Teleport: ' + s.to.name : s.label];
     const dest = s.bn && !/dock|within|travel to|^enter|^exit|^leave|captain|tunnel to|traverse|teleport to|sanctum|earthshrine/i.test(s.bn) ? clean(s.bn) : this.nameOf(s.to.i, true, s.to.side);

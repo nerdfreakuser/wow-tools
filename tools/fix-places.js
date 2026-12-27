@@ -33,6 +33,7 @@ const ADD=[
   ['The Dreamrift','d',['retail'],2413,61.8,62.2],['The Voidspire','d',['retail'],2405,45.4,64],["March on Quel'Danas",'d',['retail'],2424,52.8,88.4],["The Unbinding of Kith'ix",'d',['retail'],2509,47.2,7.6],['Sporefall','d',['retail'],2413,73.4,66.4],['The Venomous Abyss','d',['retail'],2509,47.2,22.9],['The Tidebound Grotto','d',['retail'],2512,59.9,66.3],
   // each raid's own portal, from the dungeon journal; the Map table has both at the gate. Hellfire Citadel is listed on a copy of Tanaan Jungle that nothing leads to
   ["Ruins of Ahn'Qiraj",'d',ALL,1,-8424,1508],["Ahn'Qiraj Temple",'d',[...OLD,'mop'],1,-8230,2005],['Hellfire Citadel','d',['retail'],1116,4049,-666],
+  ['Undercity sewer entrance','t',ALL,0,1672,731], // the mouth of the pipe in the game's own model
   ['The Dark Portal','t',ALL,0,-11875,-3204],['The Dark Portal (Outland side)','t',BC,530,-248,922],['Blackrock Mountain','t',ALL,0,-7352,-1108],
 ];
 // Dungeons with several doors outside: [the dungeon, its doors as name, x, y]. The dungeon's own name stays, and asks for a route to every door.
@@ -80,6 +81,16 @@ for(const v of ALL){const d=JSON.parse(fs.readFileSync(file(v))),n=d.pts.length;
   const link=(a,b,f,to,hint)=>{const l=d.links.find(l=>l[0]===a&&l[1]===b&&l[3]===f);if(l){l[6]=to;l[7]=hint}else d.links.push([a,b,'portal',f,12,0,to,hint])};
   // ways back that the build misses: the game's WaypointNode table names both, but gives no usable far end
   if(PANDA.includes(v))link(stop(732,-604,1388),stop(1,2043,-4396),'h','Orgrimmar',"Take the portal from Hellscream's Grasp to Orgrimmar");
+  // Undercity is a level of its own, below the ruins: the lifts and the sewers are the ways in
+  {const W=new P.World(v,JSON.parse(JSON.stringify(d))),low=i=>W.under(...d.pts[i].slice(2,5)),tir=d.zones.findIndex(q=>q[0]==='Tirisfal Glades'&&q[1]===0),uc=d.zones.findIndex(q=>q[0]==='Undercity');
+    d.walk=d.walk.filter(([a,b])=>low(a)===low(b));
+    const pipe=stop(0,1672,731,'Undercity sewer entrance',tir),end=stop(0,1604,412,'Undercity sewers',uc),top=stop(0,1780,240,'Ruins of Lordaeron',tir),foot=stop(0,1569,262,'Undercity',uc);
+    const way=(k,a,b,t,w,to,hint)=>{const l=d.links.find(l=>l[0]===a&&l[1]===b&&l[2]===k),q=[a,b,k,'n',t,w,to,hint];if(l)l.splice(0,8,...q);else d.links.push(q)};
+    way('passage',pipe,end,70,0,'Undercity','Go in through the sewer pipe and follow the tunnel down. You come out on the west side of the city');way('passage',end,pipe,75,0,'Ruins of Lordaeron','Follow the sewer tunnel up from the west side of the city. You come out in the hills west of the ruins');
+    way('lift',top,foot,40,10,'Undercity','Go through the throne room to the lifts behind it, and ride one down');way('lift',foot,top,40,10,'Ruins of Lordaeron','Ride a lift up from the middle of the city, then go out through the throne room');
+    const g=ground(P.landOf(v,0,1672,731)).as(v),yd=(a,b)=>g.yards(d.pts[a].slice(3,5),d.pts[b].slice(3,5)),same=(a,b)=>P.landOf(v,...d.pts[a].slice(2,5))===P.landOf(v,...d.pts[b].slice(2,5));
+    for(const w of d.walk)if([w[0],w[1]].every(i=>d.pts[i][2]===0&&d.pts[i][3]>-1300&&d.pts[i][3]<3000&&Math.abs(d.pts[i][4])<1800)){const y=yd(w[0],w[1]);if(y!=null)w[2]=Math.round(y)}
+    for(const i of [pipe,end,top,foot])for(let j=0;j<d.nT;j++){if(j===i||d.pts[j][2]!==0||low(i)!==low(j)||!same(i,j)||/^travel to|quest/.test(d.pts[j][0])&&v!=='retail'||d.walk.some(w=>w[0]===i&&w[1]===j||w[0]===j&&w[1]===i))continue;const L=Math.hypot(d.pts[i][3]-d.pts[j][3],d.pts[i][4]-d.pts[j][4]);if(L>2300)continue;const y=yd(i,j);if(y!=null&&y<L*2+300)d.walk.push([i,j,Math.round(y),0,0])}}
   if(v==='retail'){
     link(stop(2374,-4358,800),stop(2222,-1723,1283),'n','Oribos','Take the Waystone in the Geometric Cavern to Oribos. It opens with the quest This Old Waystone');
     const zi=n=>d.zones.findIndex(q=>q[0]===n&&q[1]===1669),ship=Object.fromEntries(Object.entries(SHIPS).map(([z,[x,y]])=>[z,stop(1669,x,y,'Vindicaar',zi(z))])),at=BEACON.map(([n,x,y,z])=>[stop(1669,x,y,n,zi(z)),n,z]),g=ground(1669).as(v),on=i=>Object.values(SHIPS).some(s=>Math.hypot(s[0]-d.pts[i][3],s[1]-d.pts[i][4])<200);

@@ -124,3 +124,5 @@ footer{background:#0d1428;color:#e9dcc0;border-top:4px solid #1c0d05;padding-blo
 .ways li>button small{color:var(--ink2);font-size:15px}
 .ways li>button:hover,.ways li>button.on{background:#7d54262e}
 .ways .warn{margin-left:42px}
+.why summary{color:var(--red)}
+.why p{border-left:3px solid var(--red);padding-left:12px;margin:0 0 10px}

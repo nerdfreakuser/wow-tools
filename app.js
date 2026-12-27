@@ -80,6 +80,12 @@ function ways(s, i) {
   return `<p>${y.toLocaleString('en')} yards${s.real.swim > 40 ? `, ${Math.round(s.real.swim / 10) * 10} of them swimming` : ''}. <button type="button" data-look="${i}">Show on map</button></p>` +
     (l.length > 1 || y > 250 ? `<details class="ways"${l.length <= 8 ? ' open' : ''}><summary>Directions, ${l.length} ${l.length === 1 ? 'part' : 'parts'}</summary><ol>${l.map((d, k) => `<li><button type="button" data-look="${i}" data-leg="${k}"><span>${esc(d.text)}</span>${d.at ? `<small>to ${esc(d.at)}</small>` : ''}</button>${d.warn ? `<p class="warn">${esc(d.warn)}</p>` : ''}</li>`).join('')}</ol></details>` : '');
 }
+// one line of warning that folds open to the reasons
+function why(s) {
+  const d = W.dangers(s, st.level); if (!d) return '';
+  const head = s.d >= 2 ? `${d[0]} at level ${st.level}` : W.timbermaw(s) ? d[0] : `${d[0]} near ${s.foes.map(f => f.name).join(' and ')}`;
+  return `<details class="ways why"><summary>${esc(head)}. <u>Why?</u></summary>${d.slice(1).map(t => `<p>${esc(t)}</p>`).join('')}</details>`;
+}
 // the buttons that take the route into the game
 function ingame(r, ts) {
   const way = Journey.forTomTom(W, r, ts, st.level);
@@ -96,7 +102,7 @@ function show() {
   $('log').innerHTML = `<h2 class="sum">${esc(a.name)} to ${esc(b.name)}</h2><p class="sub">About ${mins(r.time)}${wait > 45 ? `, including ${mins(wait)} of average waiting` : ''}</p>` + (routes.doors ? `<p>${esc(routes.b.name)} has ${routes.doors.length} entrances. ${routes.length > 1 ? 'Pick one above the directions.' : 'This is the only one I found a way to.'}</p>` : '') + (W.note(b) ? `<p class="warn">${esc(W.note(b))}</p>` : '') + (W.grounded(r, st) ? `<p class="warn">${esc(W.grounded(r, st))}</p>` : '') +
     (r.brave || W.hostile(b, st.side) ? `<p class="warn">Enemy territory. Guards will attack you${r.brave ? ', and there is no friendly way in' : ''}.</p>` : '') +
     `<div class="bar" aria-hidden="true">${r.steps.map(s => `<i style="flex:${Math.max(1, s.t)};background:${T[s.k][0]}"></i>`).join('')}</div>` + ingame(r, ts) + '<ol>' +
-    r.steps.map((s, i) => `<li class="step"><span class="ico" style="background:${T[s.k][0]}">${T[s.k][1]}</span><div><h3>${esc(ts[i][0])}</h3>${ts[i][1] ? `<p>${esc(ts[i][1])}</p>` : ''}${ways(s, i)}${s.foes ? `<p class="warn">${esc(W.guards(s))}</p>` : ''}${W.timbermaw(s) ? `<p class="warn">${esc(W.furbolgs(s))}</p>` : ''}${s.d >= 2 ? `<p class="warn">${s.d === 3 ? 'Very dangerous' : 'Risky'} road at level ${st.level}</p>` : ''}${s.wait ? `<p>About ${mins(s.wait)} wait, ${mins(s.t - s.wait)} ride</p>` : ''}${ts[i][2] ? `<button type="button" data-no="${i}">I don’t have this</button>` : ''}</div><time>${mins(s.t)}</time></li>`).join('') +
+    r.steps.map((s, i) => `<li class="step"><span class="ico" style="background:${T[s.k][0]}">${T[s.k][1]}</span><div><h3>${esc(ts[i][0])}</h3>${ts[i][1] ? `<p>${esc(ts[i][1])}</p>` : ''}${why(s)}${ways(s, i)}${s.wait ? `<p>About ${mins(s.wait)} wait, ${mins(s.t - s.wait)} ride</p>` : ''}${ts[i][2] ? `<button type="button" data-no="${i}">I don’t have this</button>` : ''}</div><time>${mins(s.t)}</time></li>`).join('') +
     `</ol><p class="arrive">${r.steps[r.steps.length - 1].to.kind === 'g' ? 'Arrive at ' + esc(b.name) : 'You’re in ' + esc(b.name)}</p><div class="tools"><button type="button" id="share">Copy link to this route</button><button type="button" id="steps">Copy the steps</button></div>`;
   routes.ts = ts; drawMaps(r, a, b);
 }

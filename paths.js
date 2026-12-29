@@ -2,11 +2,27 @@
 // Grids are made by tools/terrain. Cells: 0 blocked, 1 swim, 2 open ground, 3 road or floor.
 (root => {
 const COMPASS = ['north', 'north-west', 'west', 'south-west', 'south', 'south-east', 'east', 'north-east']; // +x is north, +y is west
-const COST = [0, 3.6, 1.5, 1], SWIM = 4.7, ISLE = 600; // a piece of ground with fewer cells than this is a door or a cave that the map cut off by mistake. Undercity (929) really is apart
+const COST = [0, 3.6, 1.8, 1], SWIM = 4.7, STEEP = 3.5, ISLE = 600; // a piece of ground with fewer cells than this is a door or a cave that the map cut off by mistake. Undercity (929) really is apart
 const NEW = new Set(['Riverglades', 'Gilneas', 'Ruins of Gilneas', "Shen'dralas", 'Mount Hyjal', 'Dragonmaw Retreat', 'Skywatcher Plateau', 'Gloomrise', "Camp Gev'rek", 'Thalassian Vanguard Camp']);
 const hyp = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const round = y => y < 95 ? Math.max(10, Math.round(y / 10) * 10) : Math.round(y / 50) * 50;
 
+// Dire Maul: F foot of the outside steps, X where the hall meets the cross corridor, C the courtyard, then the doors. x, y, how near counts
+const SPOTS = { F: [-4433, 1331, 14], X: [-4046, 1121, 14], C: [-3942, 1123, 14], E: [-3760, 935, 14], S: [-3984, 772, 14], W: [-3823, 1250, 14], N: [-3520, 1090, 14] };
+const HALLS = {
+  FX: 'Climb the big steps and go in. Follow the hall north, then east, then north again, until it meets a corridor running east and west',
+  XS: 'Go east along the corridor to its far end, then north, then take the narrow passage east',
+  XC: 'Go east along the corridor and take the first opening north, then go west and down the steps on the north side into the courtyard',
+  CE: 'Go east along the south side of the courtyard, then north up its east side on the lower path. At the end go east up the ramp',
+  CW: 'Go west along the south side of the courtyard, then north up its west side. At the end go west and up the ramp',
+  CN: 'Go north up onto the terrace, pass the arena pit on its west side, then go down and up the steps at the far end',
+  XF: 'Follow the hall south, then west, then south again, and go down the big steps outside',
+  SX: 'Go west along the narrow passage, then south, then west along the corridor to the main hall',
+  CX: 'Go up the steps at the south end, then east, then south through the side passage, and west along the corridor to the main hall',
+  EC: 'Go west down the ramp, south along the east side of the courtyard, then west to the steps at its south end',
+  WC: 'Go down and east, south along the west side of the courtyard, then east to the steps at its south end',
+  NC: 'Go south down and up the steps, pass the arena pit on its west side, and carry on to the south end of the courtyard'
+};
 class Ground {
   // buf: [json length u32][json][cells, 4 to a byte][area index per 4x4 cells, u16]
   constructor(buf) {
@@ -14,7 +30,8 @@ class Ground {
     Object.assign(this, JSON.parse(new TextDecoder().decode(u8.subarray(4, 4 + n)))); // m, x0, y0 (north-west corner), cell, w, h, areas, spans
     const c = this.w * this.h, q = u8.subarray(4 + n, 4 + n + (c >> 2)); this.g = new Uint8Array(c);
     for (let i = 0; i < c; i++) this.g[i] = q[i >> 2] >> (i & 3) * 2 & 3;
-    this.aw = this.w >> 2; this.ar = new Uint16Array(u8.slice(4 + n + (c >> 2)).buffer);
+    const a = 4 + n + (c >> 2), e = a + (this.w >> 2) * (this.h >> 2) * 2; this.aw = this.w >> 2; this.ar = new Uint16Array(u8.slice(a, e).buffer);
+    this.st = this.steep ? u8.slice(e) : null; // a bit per cell: hillside a player can only just climb, or not at all in places (tools/terrain/roads.py)
   }
   // the ground as version v has it: land that only WoW Forever added is closed in the others
   as(v) {
@@ -26,6 +43,9 @@ class Ground {
   }
   at(x, y) { return [Math.floor((this.x0 - x) / this.cell), Math.floor((this.y0 - y) / this.cell)]; }
   pos(r, c) { return [this.x0 - (r + .5) * this.cell, this.y0 - (c + .5) * this.cell]; }
+  hill(i) { return this.st !== null && (this.st[i >> 3] >> (i & 7) & 1) === 1; }
+  // what a step onto this cell costs, for a cell that isn't blocked
+  fare(r, c) { const i = r * this.w + c, v = this.g[i]; return v === 2 && this.hill(i) ? STEEP : COST[v]; }
   get(r, c) { return r < 0 || c < 0 || r >= this.h || c >= this.w ? 0 : this.g[r * this.w + c]; }
   area(r, c) { const i = this.ar[(r >> 2) * this.aw + (c >> 2)]; return i ? this.areas[i - 1] : null; } // [name, zone, level]
   // which connected piece of ground a spot is on, as [piece, cells in it]; null when it is off the map, like a door deep in a cliff
@@ -74,7 +94,7 @@ class Ground {
         if (!dr && !dc) continue; const R = r + dr, C = c + dc; if (R < 0 || C < 0 || R >= H || C >= W) continue;
         const v = g[(R + r0) * w + C + c0]; if (!v) continue; const n = R * W + C; if (done[n]) continue;
         if (dr && dc && (!g[(r + r0) * w + C + c0] || !g[(R + r0) * w + c + c0])) continue; // no squeezing between corners
-        let k = COST[v]; if (v === 2) { const j = (R + r0) * w + C + c0; if (!g[j - 1] || !g[j + 1] || !g[j - w] || !g[j + w]) k += .5; }
+        const j = (R + r0) * w + C + c0; let k = COST[v]; if (v === 2) { if (this.hill(j)) k = STEEP; if (!g[j - 1] || !g[j + 1] || !g[j - w] || !g[j + w]) k += .5; }
         const x = cost[u] + (dr && dc ? 1.41421 : 1) * k * far[(R >> 3) * BW + (C >> 3)] * (fo ? fo[n] : 1); if (x < cost[n]) { cost[n] = x; prev[n] = u; push(n, x + h(n)); }
       }
     }
@@ -86,9 +106,9 @@ class Ground {
   // walking distance between two points, with swimming counted as slower, and long swims as something to avoid; null if this ground can't tell
   yards(a, b, foes) { const p = this.path([a, b], foes); this.last = p; this.hits = p ? p.foes.length : 0; if (p && this.m > 1 && this.m !== 2991 && p.swim > 900) return null; /* nobody swims round Northrend */ return p && p.off - p.short[0] - p.short[1] < 130 ? p.yards + p.swim * .5 + Math.max(0, p.swim - 150) * 2 + p.off : null; }
   // straighten the zigzag of grid steps across open ground, without leaving a road or cutting a corner
-  walkLine(a, b, mul) { const n = Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])) * 2; let s = 0; for (let i = 1; i <= n; i++) { const r = Math.round(a[0] + (b[0] - a[0]) * i / n), c = Math.round(a[1] + (b[1] - a[1]) * i / n), v = this.get(r, c); if (!v) return Infinity; s += COST[v] * (mul ? mul(r, c) : 1); } return n ? s / n * Math.hypot(a[0] - b[0], a[1] - b[1]) : 0; }
+  walkLine(a, b, mul) { const n = Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])) * 2; let s = 0; for (let i = 1; i <= n; i++) { const r = Math.round(a[0] + (b[0] - a[0]) * i / n), c = Math.round(a[1] + (b[1] - a[1]) * i / n), v = this.get(r, c); if (!v) return Infinity; s += this.fare(r, c) * (mul ? mul(r, c) : 1); } return n ? s / n * Math.hypot(a[0] - b[0], a[1] - b[1]) : 0; }
   pull(c, mul) {
-    const acc = [0]; for (let i = 1; i < c.length; i++) acc.push(acc[i - 1] + hyp(c[i], c[i - 1]) * COST[this.get(...c[i])] * (mul ? mul(...c[i]) : 1));
+    const acc = [0]; for (let i = 1; i < c.length; i++) acc.push(acc[i - 1] + hyp(c[i], c[i - 1]) * this.fare(...c[i]) * (mul ? mul(...c[i]) : 1));
     const out = [c[0]]; let i = 0;
     while (i < c.length - 1) { let j = i + 1; for (const step of [96, 48, 24, 12, 6, 3, 2]) { const k = Math.min(c.length - 1, i + step); if (k > j && this.walkLine(c[i], c[k], mul) <= (acc[k] - acc[i]) * 1.015) { j = k; break; } } out.push(c[j]); i = j; }
     return out;
@@ -110,7 +130,19 @@ class Ground {
     const by = {}; path.run.forEach((q, i) => { const L = i && q.a ? q.d - path.run[i - 1].d : 0; if (L && !home(q)) by[q.a[2]] = (by[q.a[2]] || 0) + L; });
     let sum = 0; for (const l of Object.keys(by).map(Number).sort((a, b) => b - a)) if ((sum += by[l]) >= 60) return l; return 0;
   }
-  directions(path, o) {
+  directions(path, o) { return this.inside(path, o) || this.legs(path, o); }
+  // Dire Maul is all halls and floors, where "head north for 90 yards" helps nobody: written directions from landmark to landmark
+  inside(path, o) {
+    if (this.m % 100 !== 1) return null;
+    const run = path.run, hit = []; run.forEach((q, i) => { for (const k in SPOTS) { const d = Math.hypot(q.x - SPOTS[k][0], q.y - SPOTS[k][1]); if (d > SPOTS[k][2]) continue; const l = hit[hit.length - 1]; if (l && l.k === k) { if (d < l.d) { l.i = i; l.d = d; } } else hit.push({ k, i, d }); } });
+    const ok = hit.length > 1 && hit.every((h, j) => !j || HALLS[hit[j - 1].k + h.k]); if (!ok) return null;
+    const a = hit[0].i, b = hit[hit.length - 1].i, n = run.length - 1, y = i => run[i].d, part = (i, j, q) => { const p = run.slice(i, j + 1); return this.legs({ run: p, yards: p[p.length - 1].d - p[0].d }, q).map(d => ({ ...d, from: d.from + i, to: d.to + i })); };
+    const out = y(a) - y(0) > 60 ? part(0, a, { ...o, to: hit[0].k === 'F' ? 'the big steps up to Dire Maul' : o.to }) : [], from = out.length ? a : 0, tail = y(n) - y(b) > 60;
+    hit.slice(1).forEach((h, j) => { const i = j ? hit[j].i : from, e = j === hit.length - 2 && !tail ? n : h.i, L = y(e) - y(i), q = run[e], lv = q.a ? q.a[2] : 0;
+      out.push({ text: `${HALLS[hit[j].k + h.k]}${e === n && o.to && !'FXC'.includes(h.k) ? `, to ${o.to}` : ''}. That’s about ${round(L)} yards.`, x: q.x, y: q.y, zone: q.a && q.a[1], from: i, to: e, yards: L, road: false, tight: true, warn: o.level && lv >= o.level + 4 ? `${q.a[0]} is a level ${lv} area` : '' }); });
+    return tail ? out.concat(part(b, n, { ...o, from: 'Dire Maul' })) : out;
+  }
+  legs(path, o) {
     const run = path.run, n = run.length; if (n < 2) return [];
     // main bends: keep a point where the path strays far from the straight line
     const tol = Math.max(55, Math.min(260, path.yards / 26)), keep = [0, n - 1], P = i => [run[i].x, run[i].y];

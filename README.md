@@ -37,7 +37,7 @@ Needs Python with numpy, scipy, numba and Pillow. In a working folder put a fold
 1. `extract.py <land>`, `solve.py <land>`: works out where you can stand and walk
 2. `node short.js <ground folder>/ 1 w` lists links that look too short or are cut; `carve.py <land>` traces the cut ones in 3D (only the old continents needed it)
 3. `pack.py <land>` writes `ground/`, `render.py <land>` writes `maps/`, then `render.py index` lists them
-4. after packing 0, 100 or 200: `sewers.py` keeps Undercity apart from the ruins above it. `node tools/test-undercity.js` checks it. `node tools/test-guess.js` checks that no walk is guessed across a mountain
+4. after packing 0, 100 or 200: `sewers.py` keeps Undercity apart from the ruins above it. `node tools/test-undercity.js` checks it. `node tools/test-diremaul.js` checks the way to each Dire Maul entrance. `node tools/test-guess.js` checks that no walk is guessed across a mountain After that, `roads.py` (twice) closes gaps in the roads and marks steep ground, and `diremaul.py 1 101 201` maps the inside of Dire Maul. If the walking distances change, run `node tools/remeasure.js <old copy> <version>`.
 5. `tools/measure.js`, `tools/fix-places.js` and the tests (`node tools/test-back.js retail h 0/4` and so on checks that every place has a way back)
 
 `LANDS` in `engine.js` says which lands each version uses.

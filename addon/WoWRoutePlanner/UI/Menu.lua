@@ -44,6 +44,7 @@ function RP:OpenMenu(owner)
         check("Draw the route on the map", "path", function() RP:DrawMap() end)
         if TomTom then check("Use TomTom's arrow too", "tomtom", function() RP:UpdateTomTom() end) end
         check("Sounds", "sound")
+        check("Close by itself when you arrive", "autoclose", function() if RP.closing then RP:CancelClose() end end)
         check("Lock the window in place", "locked")
         local size = root:CreateButton("Size")
         for _, s in ipairs({ 0.8, 1, 1.2, 1.4 }) do

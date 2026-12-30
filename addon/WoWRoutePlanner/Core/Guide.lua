@@ -8,6 +8,7 @@ local BEND = 9       -- the arrow swings to the next bend this far before it
 local STRAY = 70     -- further than this from the path is off course
 local ARRIVE = 20
 local OVER = 30       -- close enough when flying in from above
+local CLOSE = 3       -- seconds from arriving to the window closing itself
 local DOCK = 40       -- ships stop a little way off the end of the dock
 local sqrt, atan2, min, max, huge = math.sqrt, math.atan2, math.min, math.max, math.huge
 
@@ -75,7 +76,7 @@ function RP:StartJourney(journey, step, along)
     self.journey = journey
     self.step = min(max(step or 1, 1), #journey.steps)
     self.along = along or 0
-    self.said, self.arrived, self.off, self.hold, self.fresh = nil, nil, nil, nil, true
+    self.said, self.arrived, self.off, self.hold, self.fresh, self.closing = nil, nil, nil, nil, true, nil
     self.db.code = journey.code
     self:SaveSpot()
     if self.CloseWhy then self:CloseWhy() end
@@ -84,7 +85,7 @@ end
 
 function RP:StopJourney()
     if self.CloseWhy then self:CloseWhy() end
-    self.journey, self.goal, self.arrived = nil, nil, nil
+    self.journey, self.goal, self.arrived, self.closing = nil, nil, nil, nil
     self.db.code, self.db.step, self.db.along = nil, nil, nil
     self:Changed()
 end
@@ -93,17 +94,25 @@ function RP:SaveSpot()
     self.db.step, self.db.along = self.step, math.floor(self.along)
 end
 
-function RP:GoToStep(i, along)
+-- Keep the window open after all
+function RP:CancelClose()
+    self.closing = nil
+    self:Changed()
+end
+
+-- chosen: the player pressed a button to get here, so the window doesn't close by itself
+function RP:GoToStep(i, along, chosen)
     local journey = self.journey
     if not journey then return end
     if i > #journey.steps then
         self.arrived = true
+        self.closing = self.db.autoclose and not chosen and GetTime() + CLOSE or nil
         self.goal = nil
         self.db.code, self.db.step, self.db.along = nil, nil, nil
         self:Chime(true)
         return self:Changed()
     end
-    self.step, self.along, self.arrived, self.off = max(1, i), along or 0, nil, nil
+    self.step, self.along, self.arrived, self.off, self.closing = max(1, i), along or 0, nil, nil, nil
     self:SaveSpot()
     self:Chime()
     self:Changed()
@@ -123,7 +132,7 @@ function RP:Skip(by)
     if k and by > 0 and k < #step.says then self.along = step.says[k].at
     elseif k and by < 0 and k > 1 then self.along = k > 2 and step.says[k - 2].at or 0
     else
-        self:GoToStep(self.step + by)
+        self:GoToStep(self.step + by, nil, true)
         self.hold = GetTime() + 8
         return
     end
@@ -177,6 +186,7 @@ end
 -- Works out self.goal = { yards, angle, n, w, land, note, off } and self.left
 function RP:Track()
     local journey = self.journey
+    if self.closing and GetTime() >= self.closing then return self:StopJourney() end
     if not journey or self.arrived then self.goal = nil return end
     local step = journey.steps[self.step]
     local n, w, land = self:PlayerPos()
@@ -299,7 +309,10 @@ end
 function RP:Now()
     local journey = self.journey
     if not journey then return end
-    if self.arrived then return { title = "You've arrived", text = journey.to, done = true } end
+    if self.arrived then
+        local closing = self.closing and min(CLOSE, max(1, math.ceil(self.closing - GetTime())))
+        return { title = "You've arrived", text = journey.to, done = true, closing = closing }
+    end
     local step, goal = journey.steps[self.step], self.goal or {}
     local now = { title = step.text, text = step.detail, note = goal.note, angle = goal.angle, yards = goal.yards }
     if step.path then

@@ -249,6 +249,24 @@ do
     danger("", ""); check("no warning, nothing to click", RP:Now().warn == nil and not button.shown)
     RP:StartJourney(was); put(onPath(0.6)); for _ = 1, 3 do tick(0.2) end
 end
+-- arriving: sound, countdown, then the window closes, unless it is cancelled
+do
+    local was, panel, cancel, next = RP.journey, WoWRoutePlannerPanel
+    for _, f in ipairs(frames) do if f.kind == "Button" and f.label then if f.label.text == "Cancel" then cancel = f elseif f.label.text == "Next" then next = f end end end
+    local trip = sealed("V," .. GAME .. ",a,A,B,5;S,walk,60,Ride to B,;P,0,0,0,300,0;I,2,Go,")
+    local function counting() return RP:Now() and RP:Now().closing end
+    local function arrive() RP:StartJourney(RP:ReadJourney(trip)); put({ n = 200, w = 0, land = 0 }); tick(0.2); W.sounds = 0; W.n = 295; tick(0.2) end
+    arrive(); check("arriving plays the sound and starts at 3", RP.arrived and W.sounds == 1 and counting() == 3, counting())
+    check("Cancel takes the place of Next", cancel.shown and not next.shown)
+    tick(1); check("then 2", counting() == 2, counting()); tick(1); check("then 1", counting() == 1, counting()); check("still open", panel.shown)
+    tick(1.1); check("then closed", not RP.journey and not panel.shown and not RP.closing and W.sounds == 1)
+    arrive(); tick(1); cancel.scripts.OnClick(cancel); tick(0.2)
+    check("Cancel stops the countdown", RP.arrived and not counting() and not cancel.shown and next.shown); tick(9); tick(9); check("and it stays open", panel.shown and RP.arrived)
+    arrive(); tick(1); RP:StartJourney(RP:ReadJourney(trip)); W.n = 100; tick(5); check("a new route isn't closed by the old countdown", RP.journey and panel.shown and next.shown and not RP.arrived)
+    RP:Skip(1); check("Next past the end doesn't count down", RP.arrived and not counting()); tick(9); check("and stays open", panel.shown)
+    RP.db.autoclose = false; arrive(); tick(9); check("can be turned off", RP.arrived and panel.shown and not counting()); RP.db.autoclose = true
+    RP:StartJourney(was); put(onPath(0.6)); for _ = 1, 3 do tick(0.2) end
+end
 -- secret values, dungeons, dying facing
 issecretvalue = function(v) return v == W.n end; tick(0.2); check("copes with a hidden position", RP.goal.note ~= nil); issecretvalue = nil
 W.inside = true; tick(0.2); check("pauses in a dungeon", RP.goal.note:find("outside") ~= nil, RP.goal.note)

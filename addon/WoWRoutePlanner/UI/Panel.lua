@@ -117,6 +117,11 @@ function RP:CreatePanel()
         else b:SetPoint("LEFT", panel.buttons[i - 1], "RIGHT", 6, 0) end
     end
 
+    -- takes the place of Back and Next while the window counts down
+    panel.cancel = self:Button(panel, "Cancel", 110, "Keep this window open", function() RP:CancelClose() end)
+    panel.cancel:SetPoint("BOTTOMLEFT", PAD, 10)
+    panel.cancel:Hide()
+
     local slow = 0
     panel:SetScript("OnUpdate", function(_, dt)
         slow = slow + dt
@@ -161,6 +166,7 @@ function RP:UpdatePanel()
     panel.warn:SetText(now.warn and now.warn .. " |cffffd166[why?]|r" or "")
     panel.why:SetShown(now.warn ~= nil)
     local foot = {}
+    if now.closing then foot[1] = "|cffffd166Closing in " .. now.closing .. "...|r" end
     if now.next then foot[1] = "Then: " .. now.next end
     if now.count then foot[#foot + 1] = string.format("%s, about %d min left", now.count, now.minutes) end
     panel.next:SetText(table.concat(foot, "\n"))
@@ -176,6 +182,9 @@ function RP:UpdatePanel()
         end
     end
     panel:SetHeight(math.max(y, 104) + 40)
+    panel.cancel:SetShown(now.closing ~= nil)
+    panel.buttons[1]:SetShown(not now.closing)
+    panel.buttons[2]:SetShown(not now.closing)
     panel.buttons[1]:SetAlpha(now.done and 0.5 or 1)
     panel.buttons[2]:SetAlpha(now.done and 0.5 or 1)
     panel.buttons[5].label:SetText(now.done and "Close" or "Stop")
